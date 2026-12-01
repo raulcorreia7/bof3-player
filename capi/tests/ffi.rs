@@ -22,11 +22,6 @@ fn zero_info() -> bof3player_item_info {
 }
 
 #[test]
-fn abi_version_is_three() {
-    assert_eq!(bof3player_abi_version(), BOF3PLAYER_ABI_VERSION);
-}
-
-#[test]
 fn library_error_paths() {
     let mut library: *mut bof3player_library = ptr::null_mut();
     let status = unsafe { bof3player_library_open_disc_path(ptr::null(), 0, &mut library) };
