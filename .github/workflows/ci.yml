@@ -100,7 +100,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev
       - name: Install Rust components
         if: needs.changes.outputs.code == 'true'
         run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
@@ -145,7 +145,7 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev
       - name: Install the minimum supported Rust version
         if: needs.changes.outputs.code == 'true'
         run: |
@@ -166,16 +166,13 @@ jobs:
         with:
           persist-credentials: false
       # Docs-only pull requests skip the build steps.
-      - name: Install Linux GUI/audio dependencies
+      - name: Install Linux audio dependencies
         if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev
       - if: needs.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build release CLI and TUI
         if: needs.changes.outputs.code == 'true'
-        run: make build-cli
-      - name: Build release GUI
-        if: needs.changes.outputs.code == 'true'
-        run: make build-gui
+        run: make build

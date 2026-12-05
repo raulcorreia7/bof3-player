@@ -41,12 +41,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev
       - name: Install Rust
         run: rustup update stable && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build all tools
-        run: cargo build --release --locked -p bof3player-app --bin bof3player --bin bof3player-tui --bin bof3player-gui
+        run: cargo build --release --locked -p bof3player-app --bin bof3player --bin bof3player-tui
       - name: Package
         shell: bash
         env:
@@ -58,7 +58,7 @@ jobs:
           mkdir -p "$name/data" dist
           suffix=""
           if [[ "$OS" == Windows ]]; then suffix=.exe; fi
-          for tool in bof3player bof3player-tui bof3player-gui; do
+          for tool in bof3player bof3player-tui; do
             cp "target/release/${tool}${suffix}" "$name/"
           done
           cp data/bof3-names.json "$name/data/"
