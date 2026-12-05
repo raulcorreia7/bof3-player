@@ -21,13 +21,9 @@ use a folder extracted from it. This is a fan project, not affiliated with or en
 | ALSA headers | Linux only | Debian, Ubuntu: `build-essential pkg-config libasound2-dev`; Arch: `base-devel alsa-lib` |
 | The disc | US release, serial SLUS-00422 | your own dump: a Redump-verified CUE sheet and its two BIN tracks in one folder, or a folder extracted with `bof3 disc extract` ([bof3-tools](https://github.com/raulcorreia7/bof3-tools)) |
 
-Release archives are on [Releases](https://github.com/raulcorreia7/bof3-player/releases). Each holds both
-tools and `data/bof3-names.json`, and has a `.sha256` file to check with `sha256sum -c` (Linux) or
-`shasum -a 256 -c` (macOS):
-
-- `bof3player-linux-x86_64.tar.gz` or `bof3player-linux-aarch64.tar.gz`
-- `bof3player-macos-arm64.tar.gz` or `bof3player-macos-x86_64.tar.gz`
-- `bof3player-windows-x86_64.zip`
+Linux release archives are on [Releases](https://github.com/raulcorreia7/bof3-player/releases):
+`bof3player-linux-x86_64.tar.gz` and `bof3player-linux-aarch64.tar.gz`. Each holds both tools and
+`data/bof3-names.json`, with a `.sha256` file to check with `sha256sum -c`.
 
 Keep the disc dump outside Git.
 
