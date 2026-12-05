@@ -1,8 +1,8 @@
 # Agent guide
 
 bof3-player plays the music and sound of *Breath of Fire III* (PlayStation) from the user's own disc image.
-It is a Cargo workspace (`app`, `core`, `emi`, `psx-audio`, `psx-cd`, `psx-formats`, `psx-machine`) with three tools
-(`bof3player`, `bof3player-tui`, `bof3player-gui`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
+It is a Cargo workspace (`app`, `core`, `emi`, `psx-audio`, `psx-cd`, `psx-formats`, `psx-machine`) with two tools
+(`bof3player`, `bof3player-tui`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
 then the doc for the area you change.
 
 ## Where things are
@@ -10,7 +10,7 @@ then the doc for the area you change.
 | Path                   | What it holds                                                          | Doc                                                     |
 | ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- |
 | `core/`                | The `bof3player` library: catalog, sources, playback, rendering        | [docs/rust-api.md](docs/rust-api.md), [core/README.md](core/README.md) |
-| `app/`                 | `bof3player`, `bof3player-tui`, `bof3player-gui` and how to run them  | [docs/player.md](docs/player.md)                        |
+| `app/`                 | `bof3player`, `bof3player-tui` and how to run them                     | [docs/player.md](docs/player.md)                        |
 | `psx-audio/`           | SPU voice engine, XA and CD-DA playback, WAV, FLAC and Ogg output      | [docs/spu-model.md](docs/spu-model.md), [psx-audio/README.md](psx-audio/README.md) |
 | `psx-formats/`         | SPU and XA ADPCM, VAB, SEP and other PlayStation file formats          | [psx-formats/README.md](psx-formats/README.md)          |
 | `psx-cd/`              | ISO 9660, Mode 2 XA sectors, CUE/BIN images                            | [psx-cd/README.md](psx-cd/README.md)                    |
@@ -22,8 +22,8 @@ then the doc for the area you change.
 
 ## Build and test
 
-Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player`,
-`bin/bof3player-tui` and `bin/bof3player-gui`; run those, not `cargo run`. `make help` lists the targets.
+Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player` and
+`bin/bof3player-tui`; run those, not `cargo run`. `make help` lists the targets.
 
 ```sh
 make build

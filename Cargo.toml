@@ -3,13 +3,6 @@
 [workspace]
 resolver = "3"
 members = ["capi", "app", "core", "emi", "psx-audio", "psx-capi", "psx-cd", "psx-formats", "psx-machine"]
-exclude = ["vendor/stacksafe-macro"]
-
-[patch.crates-io]
-# gpui requires stacksafe 0.1; its macro uses an unmaintained dependency.
-stacksafe-macro = { path = "vendor/stacksafe-macro" }
-# gpui 0.2.2 pins taffy 0.9.0, which uses vulnerable grid 0.18.
-taffy = { path = "vendor/taffy" }
 
 [workspace.package]
 edition = "2024"
@@ -28,7 +21,6 @@ psx-machine = { path = "psx-machine", version = "0.1.3" }
 clap = { version = "4.6.9", features = ["derive", "wrap_help"] }
 claxon = "0.4.3"
 cpal = "0.18.2"
-gpui = "=0.2.2"
 hound = "3.5.1"
 lewton = "0.10.2"
 ratatui = "0.30.2"
