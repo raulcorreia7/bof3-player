@@ -7,12 +7,12 @@ executable, in the working directory, or in `data/` of this repository. `--names
 
 ## Sources
 
-| `source` | Meaning                                                                                |
-| -------- | -------------------------------------------------------------------------------------- |
-| `game`   | A table in the game files: bank names, ability names, XA cue ids                       |
-| `data`   | Soundtrack titles from the "Breath of Fire III" PSF set (OverClocked ReMix chip 12102) |
-| `label`  | A neutral label from where the music plays                                             |
-| `none`   | No source names the item                                                               |
+| `source` | Meaning |
+| --- | --- |
+| `game` | A table in the game files: bank names, ability names, XA cue ids |
+| `data` | Soundtrack titles from the "Breath of Fire III" PSF set (OverClocked ReMix chip 12102) |
+| `label` | A neutral label from where the music plays |
+| `none` | No source names the item |
 
 The disc holds no music titles: EMI entries carry type and size only, SEP headers carry id,
 resolution, tempo and length, and no table or text names a track.
