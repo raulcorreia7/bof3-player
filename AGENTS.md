@@ -1,14 +1,13 @@
 # Agent guide
 
 bof3-player plays the music and sound of *Breath of Fire III* (PlayStation) from the user's own disc image.
-It is a Cargo workspace (`app`, `core`, `emi`, `psx-audio`, `psx-cd`, `psx-formats`, `psx-machine`) with two tools
-(`bof3player`, `bof3player-tui`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
+It is a Cargo workspace (`app`, `capi`, `core`, `emi`, `psx-audio`, `psx-capi`, `psx-cd`, `psx-formats`, `psx-machine`) with three tools (`bof3player`, `bof3player-tui`, `bof3player-gui`), two C interfaces (`capi`, `psx-capi`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
 then the doc for the area you change.
 
 ## Build and test
 
-Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player` and
-`bin/bof3player-tui`; run those, not `cargo run`. `make help` lists the targets.
+Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player`,
+`bin/bof3player-tui` and `bin/bof3player-gui`; run those, not `cargo run`. `make help` lists the targets.
 
 ```sh
 make build

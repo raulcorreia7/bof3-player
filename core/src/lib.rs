@@ -4,7 +4,7 @@
 //! PlayStation audio for *Breath of Fire III*: VAB soundbanks, SEP sequences,
 //! CD-ROM XA streams and CD-DA, rendered through an SPU-accurate voice engine.
 //!
-//! This crate only produces samples; the `bof3player-app` crate owns the audio device and the terminal. Open a [`Library`] over a [`Source`], look items up in its
+//! This crate only produces samples; the `bof3player-app` crate owns the audio device and the windows. Open a [`Library`] over a [`Source`], look items up in its
 //! [`Catalog`], and pull PCM from a [`Player`]. The generic PlayStation audio
 //! (SPU, XA and CD-DA playback, file sources, WAV/FLAC/Ogg export) lives in
 //! `psx_audio` and is re-exported here.

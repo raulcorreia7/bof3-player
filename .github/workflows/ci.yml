@@ -99,7 +99,7 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
       - name: Install Rust components
         if: needs.changes.outputs.code == 'true'
         run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
@@ -125,7 +125,7 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
       - name: Install the minimum supported Rust version
         if: needs.changes.outputs.code == 'true'
         run: |

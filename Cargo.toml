@@ -2,7 +2,14 @@
 # PlayStation crates it reads through. The workspace builds on its own.
 [workspace]
 resolver = "3"
-members = ["app", "core", "emi", "psx-audio", "psx-cd", "psx-formats", "psx-machine"]
+members = ["capi", "app", "core", "emi", "psx-audio", "psx-capi", "psx-cd", "psx-formats", "psx-machine"]
+exclude = ["vendor/stacksafe-macro"]
+
+[patch.crates-io]
+# gpui requires stacksafe 0.1; its macro uses an unmaintained dependency.
+stacksafe-macro = { path = "vendor/stacksafe-macro" }
+# gpui 0.2.2 pins taffy 0.9.0, which uses vulnerable grid 0.18.
+taffy = { path = "vendor/taffy" }
 
 [workspace.package]
 edition = "2024"
@@ -14,12 +21,14 @@ repository = "https://github.com/raulcorreia7/bof3-player"
 bof3player = { path = "core", version = "0.1.3", default-features = false }
 emi = { path = "emi", version = "0.1.3", default-features = false }
 psx-audio = { path = "psx-audio", version = "0.1.3", default-features = false }
+psx-capi = { path = "psx-capi", version = "0.1.3" }
 psx-cd = { path = "psx-cd", version = "0.1.3" }
 psx-formats = { path = "psx-formats", version = "0.1.3", default-features = false }
 psx-machine = { path = "psx-machine", version = "0.1.3" }
 clap = { version = "4.6.9", features = ["derive", "wrap_help"] }
 claxon = "0.4.3"
 cpal = "0.18.2"
+gpui = "=0.2.2"
 hound = "3.5.1"
 lewton = "0.10.2"
 ratatui = "0.30.2"

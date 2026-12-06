@@ -1,12 +1,13 @@
 # The bof3player command
 
-Two tools read a *Breath of Fire III* disc image:
+Three tools read a *Breath of Fire III* disc image:
 
 - `bof3player`: the command line (list, search, play, render, export, verify, doctor). With no
   command it prints a usage line.
 - `bof3player-tui`: the terminal browser. It takes the shared switches and no command.
+- `bof3player-gui`: the window.
 
-Build both with `make build`; the binaries land in `bin/` (`.exe` on Windows).
+Build all three with `make build`; the binaries land in `bin/` (`.exe` on Windows).
 
 Every switch shows its default in `--help`, and each command has its own help, for example
 `bin/bof3player render --help`. The examples below run from the repository root.
@@ -25,15 +26,35 @@ Each folder is also tried with `out/extracted`, `decomp/build/disc` (the bof3 wo
 
 `bof3player doctor` lists every place it tried and the audio device it found. If nothing opens,
 the `bof3player` error names the places and the next step (`-i <disc.cue or folder>`), and the
-exit code is not zero. `bof3player-tui` opens a
+exit code is not zero. `bof3player-tui` and `bof3player-gui` open a
 chooser: walk the folders and pick a `.cue` sheet, a disc image or a folder of extracted files.
 In the browser, Enter opens, `h` goes up, `o` uses the current folder and `q` quits.
+
+## Desktop window
+
+`bof3player-gui` is a window with the terminal browser's features: the catalog as a tree of type,
+family and item, ranked search, play, pause, seek, volume (click the speaker to mute), loop, play on, level meters, a spectrum
+analyzer, and export to WAV, FLAC, Ogg Vorbis and native files. It uses [gpui](https://gpui.rs)
+and runs on Linux, macOS and Windows. `make build-gui` builds it alone. Run it from the repository root:
+
+```sh
+bin/bof3player-gui -i "Breath of Fire III.cue"
+```
+
+On Linux, gpui needs the Wayland or X11, xkbcommon, fontconfig and Vulkan development packages.
+The window takes the same switches as `bof3player`. `--mute` starts with the sound off; click the speaker or press `M` to turn it on.
+
+The window shows the disc or folder in use. When no game data opens, it says what failed, lists
+the places it tried and opens a chooser. Browse folders, then pick a `.cue` sheet, a disc image or
+a folder of extracted files. Browse does the same at any time, and Change in the export menu picks
+the export folder. You can also type a path in the game data box and press Open. The
+keys are the browser's keys ([Browser keys](#browser-keys)); `?` lists them in the window.
 
 ## Names file
 
 [`data/bof3-names.json`](../data/README.md) holds soundtrack titles, place labels and duplicate
-marks, each with its source. `--names FILE` reads another file. Without the switch both
-tools use the first of: `$BOF3_NAMES`, then `bof3-names.json`, `build/bof3-names.json` or
+marks, each with its source. `--names FILE` reads another file. Without the switch all
+three tools use the first of: `$BOF3_NAMES`, then `bof3-names.json`, `build/bof3-names.json` or
 `data/bof3-names.json` in the working directory and its parents, then in the executable's directory
 and its parents. With none found they show archive names. A copy of a track stays in the list under its own id and shows its plain title; the details and `list` show `same as ID`.
 
