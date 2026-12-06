@@ -21,6 +21,7 @@ pub use crate::options::Global;
 const HELP_AFTER: &str = "\
 Common:
   bof3player-tui                      open the terminal browser
+  bof3player-gui                      open the window
   bof3player -i DISC music            every music archive
   bof3player play \"music:BGMOPN#0\"    play one track
 
@@ -244,7 +245,7 @@ pub fn main(program: &str, args: Vec<OsString>, naming: &dyn Naming) -> ExitCode
         None => {
             eprintln!(
                 "usage: {program} <command> [options]  (try `{program} --help`)\n\
-                 the terminal browser is `{program}-tui`"
+                 the terminal browser is `{program}-tui`, the window is `{program}-gui`"
             );
             return ExitCode::from(2);
         }

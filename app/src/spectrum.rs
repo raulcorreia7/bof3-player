@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! A spectrum analyzer for the output of a [`Deck`](crate::deck::Deck): the last samples go
 //! through a Hann window and an FFT and become near-log-spaced bands in decibels. The band count
-//! follows the display (one band per terminal column); the frequency
+//! follows the display (one band per terminal column, a fixed count in the window); the frequency
 //! mapping and the motion are the same for every count. Bands rise fast, jump past their recent
 //! average on an onset, fall at a steady rate and carry falling peak caps; the motion follows the time between updates, so it looks the
 //! same at any refresh rate. A [`Tint`] follows the music too: where its energy sits, how loud

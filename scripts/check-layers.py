@@ -6,7 +6,7 @@ import sys
 
 APPS = {"bof3player-app", "rebof3", "rebof3-editor"}
 SHELLS = {"psx-capi"}
-UI = {"ratatui", "cpal"}
+UI = {"gpui", "ratatui", "cpal"}
 
 metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"]))
 members = {package["name"] for package in metadata["packages"]}
