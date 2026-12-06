@@ -44,8 +44,8 @@ make build
 ```
 
 `make build` builds all three tools in release mode and links them into `bin/`. `make build-cli` builds
-`bof3player` and `bof3player-tui`; `make build-gui` builds `bof3player-gui`. `make help` lists every
-target and the plain cargo commands (use those without make).
+`bof3player` and `bof3player-tui`; `make build-gui` builds `bof3player-gui`. Without make, run the
+cargo lines in `Makefile`.
 
 ## Run
 
@@ -106,10 +106,28 @@ duplicate marks, each with its source. `--names FILE` or `$BOF3_NAMES` picks ano
 The crates are not on crates.io. Use them as path or git dependencies.
 [docs/spu-model.md](docs/spu-model.md) lists the hardware documentation the SPU model follows.
 
-## Check
+## Commands
 
-`make check` runs the format check, `cargo clippy`, the tests, a `--no-default-features` check and
-`cargo deny`. More: [docs/](docs/), [CONTRIBUTING.md](CONTRIBUTING.md),
+`make help` lists them.
+
+| Command           | Does |
+| ------------------ | ---- |
+| `make help`        | List the targets (default). |
+| `make setup`       | Fetch the locked dependencies and install `cargo-deny` when missing. |
+| `make doctor`      | List the host tools the targets need and which are missing. |
+| `make build`       | Build every player interface and link them into `bin/`. |
+| `make build-cli`   | Build `bof3player` and `bof3player-tui` and link them into `bin/`. |
+| `make build-gui`   | Build `bof3player-gui` and link it into `bin/`. |
+| `make run-tui`     | Build, then run `bin/bof3player-tui`; pass `ARGS='...'`. |
+| `make run-gui`     | Build, then run `bin/bof3player-gui`; pass `ARGS='...'`. |
+| `make test`        | Run the workspace tests with every feature. |
+| `make format`      | Format with `cargo fmt`; `CHECK=1` only verifies. |
+| `make lint`        | Run clippy with warnings denied, `cargo deny` and the repository checks. |
+| `make check`       | The full gate: format check, lint, test and a no-default-features check. |
+| `make clean`       | Remove the `bin/` links and the release build. |
+| `make distclean`   | Also remove every cargo build output. |
+
+More: [docs/](docs/), [CONTRIBUTING.md](CONTRIBUTING.md),
 [SECURITY.md](SECURITY.md) and the [bof3 workspace](https://github.com/raulcorreia7/bof3).
 
 ## License
