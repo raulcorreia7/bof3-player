@@ -13,18 +13,18 @@ Guide: [psx-machine](../docs/crates.md#psx-machine). The hardware sources are in
 
 ## What it models
 
-| Part | Model                                                                                                       |
-| ---- | ----------------------------------------------------------------------------------------------------------- |
-| CPU  | R3000A: every MIPS I instruction, branch and load delay slots, coprocessor 0, exceptions and the interrupt line |
-| GTE  | every register and command, flags and saturation, the hardware's reciprocal for the perspective division; no cycle counts |
-| Bus  | 2 MB RAM with its mirrors, 1 KB scratchpad, I/O ports, an empty BIOS region; KUSEG, KSEG0 and KSEG1           |
-| GPU  | `GP0`, `GP1`, `GPUSTAT`, `GPUREAD`; a 1024×512 16-bit VRAM that draws are rasterized into, the CLUT cache, the displayed frame, and a log of every command |
-| DMA  | seven channels in block, request and linked-list modes, `DPCR`, `DICR` and its interrupt                     |
-| Timers | the NTSC beam (263 lines, vertical blank at line 240, `IRQ0`) and the three root counters                 |
-| CD-ROM | the controller ports, the commands libcd sends, responses and interrupts, sectors to the CPU or DMA 3     |
+| Part | Model |
+| --- | --- |
+| CPU | R3000A: every MIPS I instruction, branch and load delay slots, coprocessor 0, exceptions and the interrupt line |
+| GTE | every register and command, flags and saturation, the hardware's reciprocal for the perspective division; no cycle counts |
+| Bus | 2 MB RAM with its mirrors, 1 KB scratchpad, I/O ports, an empty BIOS region; KUSEG, KSEG0 and KSEG1 |
+| GPU | `GP0`, `GP1`, `GPUSTAT`, `GPUREAD`; a 1024×512 16-bit VRAM that draws are rasterized into, the CLUT cache, the displayed frame, and a log of every command |
+| DMA | seven channels in block, request and linked-list modes, `DPCR`, `DICR` and its interrupt |
+| Timers | the NTSC beam (263 lines, vertical blank at line 240, `IRQ0`) and the three root counters |
+| CD-ROM | the controller ports, the commands libcd sends, responses and interrupts, sectors to the CPU or DMA 3 |
 | MDEC | quantization and scale tables, macroblock decoding to 4-, 8-, 15- and 24-bit pixels, DMA 0 in and DMA 1 out |
-| SPU  | registers, 512 KB sound RAM through the transfer port and DMA 4, a log of key-ons and sound RAM writes        |
-| Kernel | stand-ins for the `A0`, `B0` and `C0` functions the game calls, exceptions, events, threads, pads, `Exec`  |
+| SPU | registers, 512 KB sound RAM through the transfer port and DMA 4, a log of key-ons and sound RAM writes |
+| Kernel | stand-ins for the `A0`, `B0` and `C0` functions the game calls, exceptions, events, threads, pads, `Exec` |
 
 The GPU log is the point of the crate. Each draw records its shape, vertices (before the drawing
 offset), colours, UVs, texture page, CLUT, depth, texture window, drawing offset and drawing area.
@@ -84,7 +84,7 @@ the precision of the GPU's interpolation and line stepping, so those were fitted
 ps1-tests reference images:
 
 | What | Form | Evidence |
-| ---- | ---- | -------- |
+| --- | --- | --- |
 | Polygon colour and UV | a plane in fixed point with 12 fraction bits, gradients truncated toward zero, based at the leftmost vertex, rounded to the nearest value there | `gpu/triangle`, `gpu/uv-interpolation` match exactly; 32 or 16 bits, other roundings and the top vertex as base miss by one in places |
 | Line position | 32 fraction bits, steps rounded away from zero, the start a little before the pixel centre on x, and on y when the line goes up | `gpu/lines`: both of its tie cases, steep and shallow |
 | Line colour | 12 or more fraction bits, steps truncated toward zero | `gpu/lines` |
@@ -95,7 +95,7 @@ ps1-tests reference images:
 Results with release 158 (16 programs, all pass):
 
 | Program | Checks | Result |
-| ------- | ------ | ------ |
+| --- | --- | --- |
 | `gpu/clipping`, `gpu/clut-cache`, `gpu/quad`, `gpu/rectangles`, `gpu/texture-flip`, `gpu/texture-overflow`, `gpu/triangle`, `gpu/uv-interpolation`, `gpu/vram-to-vram-overlap` | all of VRAM against `vram.png` | equal |
 | `gpu/transparency` | its 320×240 screen; the rest of the dump is VRAM the console held before the program ran | equal |
 | `gpu/lines` | all of VRAM | 64 pixels differ: the closing segments of its two Gouraud poly-lines, whose last colour the program never sets (it calls `setRGB2` twice), so the console drew whatever its stack held |
@@ -137,7 +137,7 @@ No packaged emulator offers a bus that records GPU and SPU traffic and a BIOS re
 (checked November 2026):
 
 | Candidate | Licence | Why it is not used |
-| --------- | ------- | ------------------ |
+| --- | --- | --- |
 | `trapezoid-core` 0.3.0 | MIT | Bus trait and GTE are private; `Psx::new` requires a BIOS file. Its GTE author consulted DuckStation's GPL code (upstream commit 72d2d2d), so the GTE is written here from psx-spx. |
 | `rsemu` 0.0.8 | MIT | Needs Rust 1.91 (the workspace supports 1.88); no GTE, no PlayStation board. |
 | `playastation` 0.1.0 | WTFPL | Not on the `cargo deny` licence list. |

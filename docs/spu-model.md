@@ -6,18 +6,18 @@ the [bof3-player README](../README.md).
 
 ## Evidence
 
-| Evidence                                                                            | Establishes                                                                                           |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Evidence | Establishes |
+| --- | --- |
 | [psx-spx SPU specification](https://psx-spx.consoledev.net/soundprocessingunitspu/) | Hardware registers, ADPCM, pitch, interpolation, ADSR, volume, transfer, noise, modulation and reverb |
 
 Numeric tables match their cited sources:
 
-| Table                             | Source                                    | Check                |
-| --------------------------------- | ----------------------------------------- | -------------------- |
-| SPU Gaussian interpolation (512)  | psx-spx, "4-Point Gaussian Interpolation" | 512/512 values match |
-| SPU reverb presets (10 × 32)      | psx-spx, "SPU Reverb Examples"            | 10/10 presets match  |
-| ADPCM filter coefficients (2 × 5) | psx-spx, "Pos/neg Tables"                 | Values match         |
-| Pitch table (193 values)          | `floor(0x1000 * 2^(i/192))`               | 193/193 values match |
+| Table | Source | Check |
+| --- | --- | --- |
+| SPU Gaussian interpolation (512) | psx-spx, "4-Point Gaussian Interpolation" | 512/512 values match |
+| SPU reverb presets (10 × 32) | psx-spx, "SPU Reverb Examples" | 10/10 presets match |
+| ADPCM filter coefficients (2 × 5) | psx-spx, "Pos/neg Tables" | Values match |
+| Pitch table (193 values) | `floor(0x1000 * 2^(i/192))` | 193/193 values match |
 
 Model constants and register behavior follow psx-spx; this crate does not copy source code from
 another emulator.
@@ -46,12 +46,12 @@ clamp(sample, -32768, 32767);
 Filter coefficients:
 
 | Filter | pos | neg |
-| -----: | --: | --: |
-|      0 |   0 |   0 |
-|      1 |  60 |   0 |
-|      2 | 115 | −52 |
-|      3 |  98 | −55 |
-|      4 | 122 | −60 |
+| ---: | --: | --: |
+| 0 | 0 | 0 |
+| 1 | 60 | 0 |
+| 2 | 115 | −52 |
+| 3 | 98 | −55 |
+| 4 | 122 | −60 |
 
 Reserved shifts 13–15 decode as shift 9; reserved filters 5–15 use zero coefficients. On hardware, ADPCM predictor and Gaussian sample history continue across loop jumps instead of resetting at the loop-start block.
 
@@ -83,12 +83,12 @@ if exponential AND decreasing:
     AdsrStep = AdsrStep * level / 0x8000
 ```
 
-| Phase   | Mode        | Direction | Step            |
-| ------- | ----------- | --------- | --------------- |
-| Attack  | Linear/Exp  | Increase  | +7,+6,+5,+4     |
-| Decay   | Exp (fixed) | Decrease  | −8              |
-| Sustain | Linear/Exp  | Prog      | +7..+4 / −8..−5 |
-| Release | Linear/Exp  | Decrease  | −8              |
+| Phase | Mode | Direction | Step |
+| --- | --- | --- | --- |
+| Attack | Linear/Exp | Increase | +7,+6,+5,+4 |
+| Decay | Exp (fixed) | Decrease | −8 |
+| Sustain | Linear/Exp | Prog | +7..+4 / −8..−5 |
+| Release | Linear/Exp | Decrease | −8 |
 
 ADSR1: bit15=attack_mode, bits14-10=attack_shift, bits9-8=attack_step, bits7-4=decay_shift, bits3-0=sustain_level (`(N+1)*0x800`).
 
