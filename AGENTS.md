@@ -49,8 +49,7 @@ python3 scripts/check-layers.py
   `data/bof3-names.json`, each with a source. Tests use constants, generated fixtures or a
   temporary folder (`target/tmp/<test>`).
 - Change only what the task names; report anything else it needs.
-- Commit as `type(scope): subject`, imperative and lowercase. Add no AI attribution. Never amend,
-  force-push or rewrite history.
+- Never amend, force-push or rewrite history. CI rejects a pull request title or body that breaks the [template](.github/PULL_REQUEST_TEMPLATE.md) or names a tool.
 
 ## Index
 
