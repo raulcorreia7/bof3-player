@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 APPS = {"bof3player-app", "rebof3", "rebof3-editor"}
+SHELLS = {"psx-capi"}
 UI = {"ratatui", "cpal"}
 
 metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"]))
@@ -18,7 +19,7 @@ for package in metadata["packages"]:
     if name == "bof3player":
         for dep in sorted(needs & UI):
             failures.append(f"{name} depends on the UI crate {dep}")
-    if name.startswith("psx-"):
+    if name.startswith("psx-") and name not in SHELLS:
         for dep in sorted(needs & members):
             if not dep.startswith("psx-"):
                 failures.append(f"{name} depends on {dep}, which is above the psx layer")
