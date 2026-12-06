@@ -5,21 +5,6 @@ It is a Cargo workspace (`app`, `core`, `emi`, `psx-audio`, `psx-cd`, `psx-forma
 (`bof3player`, `bof3player-tui`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
 then the doc for the area you change.
 
-## Where things are
-
-| Path                   | What it holds                                                          | Doc                                                     |
-| ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- |
-| `core/`                | The `bof3player` library: catalog, sources, playback, rendering        | [docs/rust-api.md](docs/rust-api.md), [core/README.md](core/README.md) |
-| `app/`                 | `bof3player`, `bof3player-tui` and how to run them                     | [docs/player.md](docs/player.md)                        |
-| `psx-audio/`           | SPU voice engine, XA and CD-DA playback, WAV, FLAC and Ogg output      | [docs/spu-model.md](docs/spu-model.md), [psx-audio/README.md](psx-audio/README.md) |
-| `psx-formats/`         | SPU and XA ADPCM, VAB, SEP and other PlayStation file formats          | [psx-formats/README.md](psx-formats/README.md)          |
-| `psx-cd/`              | ISO 9660, Mode 2 XA sectors, CUE/BIN images                            | [psx-cd/README.md](psx-cd/README.md)                    |
-| `psx-machine/`         | The R3000A interpreter, memory map and GPU frame drawing               | [psx-machine/README.md](psx-machine/README.md)          |
-| `emi/`                 | The EMI archive reader                                                 | [emi/README.md](emi/README.md)                          |
-| `data/`                | The bundled catalog names and their sources                            | [data/README.md](data/README.md)                        |
-| all crates             | How the crates depend on each other                                    | [docs/crates.md](docs/crates.md)                        |
-| SPU evidence           | Where the SPU model's behaviour comes from                             | [docs/PROVENANCE.md](docs/PROVENANCE.md)                |
-
 ## Build and test
 
 Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player` and
@@ -50,16 +35,6 @@ python3 scripts/check-layers.py
   temporary folder (`target/tmp/<test>`).
 - Change only what the task names; report anything else it needs.
 - Never amend, force-push or rewrite history. CI rejects a pull request title or body that breaks the [template](.github/PULL_REQUEST_TEMPLATE.md) or names a tool.
-
-## Index
-
-- Skills: none; this guide is the entry point.
-- Tools: `bof3player --help` and [docs/player.md](docs/player.md).
-- Docs: [docs/](docs/) (table above) and each crate's `README.md`.
-- CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the gate above;
-  [release.yml](.github/workflows/release.yml) builds the release archives.
-- Wiki (game and format facts): [site](https://raulcorreia7.github.io/bof3-wiki/). For a model: [llms.txt](https://raulcorreia7.github.io/bof3-wiki/llms.txt) (index), [llms-small.txt](https://raulcorreia7.github.io/bof3-wiki/llms-small.txt) (compact, for a small context), [llms-full.txt](https://raulcorreia7.github.io/bof3-wiki/llms-full.txt) (everything).
-- Project standard: [docs/standard.md](https://github.com/raulcorreia7/bof3/blob/main/docs/standard.md).
 
 ## Writing
 
