@@ -7,7 +7,7 @@ guidance for coding agents; people can ignore it.
 
 ## Set up
 
-Install the tools in the [README requirements](README.md#requirements): Rust 1.88 or later (edition
+Install the tools in the [README requirements](README.md#requirements): Rust 1.100 or later (edition
 2024), GNU make, `cargo-deny` and the Linux libraries. Then:
 
 ```sh
