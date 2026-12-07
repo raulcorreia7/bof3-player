@@ -185,6 +185,17 @@ impl Machine {
         self.bus.spu.key_ons()
     }
 
+    /// Starts recording every SPU register write.
+    pub fn log_spu_writes(&mut self) {
+        self.bus.spu.log_writes();
+    }
+
+    /// The SPU register writes recorded since [`Machine::log_spu_writes`].
+    #[must_use]
+    pub fn spu_writes(&self) -> &[crate::spu::RegisterWrite] {
+        self.bus.spu.writes()
+    }
+
     /// Vertical blanks since power-on.
     #[must_use]
     pub fn frame(&self) -> u64 {
