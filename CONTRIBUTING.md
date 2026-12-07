@@ -23,7 +23,7 @@ Run before every push:
 make check
 ```
 
-`make check` runs the format check, clippy, the tests, `cargo deny check`, `scripts/check-layers.py` and a
+`make check` runs the format check, clippy, the tests, `cargo deny check`, `tools/check-layers.py` and a
 `--no-default-features` build of the `no_std` crates.
 
 Install `cargo-deny` once with `cargo install cargo-deny --locked`. CI also builds with the minimum
