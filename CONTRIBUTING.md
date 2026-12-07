@@ -2,8 +2,7 @@
 
 Issues and pull requests are welcome. All contributions follow the
 [code of conduct](CODE_OF_CONDUCT.md). Ask questions in
-[Discussions](https://github.com/raulcorreia7/bof3-player/discussions). `AGENTS.md` is optional
-guidance for coding agents; people can ignore it.
+[Discussions](https://github.com/raulcorreia7/bof3-player/discussions).
 
 ## Set up
 
@@ -24,22 +23,12 @@ Run before every push:
 make check
 ```
 
-`make check` runs the checks CI runs:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-features --all-targets -- -D warnings
-cargo test --workspace --all-features
-cargo check -p psx-formats -p emi -p psx-audio -p bof3player --no-default-features
-cargo deny check
-```
+`make check` runs the format check, clippy, the tests, `cargo deny check`, `scripts/check-layers.py` and a
+`--no-default-features` build of the `no_std` crates.
 
 Install `cargo-deny` once with `cargo install cargo-deny --locked`. CI also builds with the minimum
 supported Rust version (`rust-version` in `Cargo.toml`) and builds the release CLI and TUI. A
 pull request that changes only docs runs the format checks only.
-
-`psx-formats`, `psx-audio` and `emi` are `no_std` plus `alloc` without their `std` feature; the
-`cargo check` line covers that.
 
 ## Test data
 

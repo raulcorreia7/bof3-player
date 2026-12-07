@@ -52,10 +52,18 @@ cargo lines in `Makefile`.
 Run from the repository root. `Breath of Fire III.cue` stands for your CUE sheet; its BIN tracks sit
 next to it.
 
-| Tool | What it does |
-| --- | --- |
-| `bof3player` 
+```sh
+bin/bof3player -i "Breath of Fire III.cue" doctor
+bin/bof3player -i "Breath of Fire III.cue" list --type music
+bin/bof3player -i "Breath of Fire III.cue" render --format flac -o song.flac "music:BGMOPN#0"
+bin/bof3player-tui -i "Breath of Fire III.cue"
+bin/bof3player-gui -i "Breath of Fire III.cue"
+```
 
+`bof3player` is the command line, `bof3player-tui` the terminal browser and `bof3player-gui` the
+window. `-i` takes a `.cue` sheet, a raw `.bin` or `.iso`, or a folder extracted with `bof3 disc extract`
+([bof3-tools](https://github.com/raulcorreia7/bof3-tools)). Commands, switches and game-data lookup:
+[docs/player.md](docs/player.md).
 
 More: [docs/](docs/), [CONTRIBUTING.md](CONTRIBUTING.md),
 [SECURITY.md](SECURITY.md) and the [bof3 workspace](https://github.com/raulcorreia7/bof3).
