@@ -120,6 +120,7 @@ struct Voice {
     adpcm: State,
     history: [i16; 4],
     ended: bool,
+    end_reached: bool,
 }
 
 impl Voice {
@@ -139,6 +140,7 @@ impl Voice {
             adpcm: State { prev1: 0, prev2: 0 },
             history: [0; 4],
             ended: false,
+            end_reached: false,
         }
     }
 
@@ -201,10 +203,42 @@ impl Spu {
         }
     }
 
+    /// Sound RAM (512 KiB).
+    #[must_use]
+    pub fn ram(&self) -> &[u8] {
+        &self.ram
+    }
+
+    /// Sound RAM (512 KiB), writable.
+    pub fn ram_mut(&mut self) -> &mut [u8] {
+        &mut self.ram
+    }
+
     /// Set the main volume registers (fixed mode).
     pub fn set_main_volume(&mut self, left: u16, right: u16) {
         self.main_left = left;
         self.main_right = right;
+    }
+
+    /// Set the reverb output volume registers.
+    pub fn set_reverb_volume(&mut self, left: u16, right: u16) {
+        self.reverb.out_left = left as i16;
+        self.reverb.out_right = right as i16;
+    }
+
+    /// Move the reverb work area start in bytes and reset its buffer cursor.
+    pub fn set_reverb_base(&mut self, base: u32) {
+        self.reverb.set_base(base);
+    }
+
+    /// Enable or disable reverb writes into sound RAM (`SPUCNT` bit 7).
+    pub fn set_reverb_enabled(&mut self, enabled: bool) {
+        self.reverb.enabled = enabled;
+    }
+
+    /// Write one reverb register (`0..32`, matching `0x1F801DC0..=0x1F801DFE`).
+    pub fn set_reverb_register(&mut self, index: usize, value: u16) {
+        self.reverb.set_register(index, value);
     }
 
     /// Load reverb `preset`, place the work area at `base` bytes, set the output
@@ -263,6 +297,52 @@ impl Spu {
         self.voices[voice].pitch = pitch;
     }
 
+    /// Change a voice's ADSR registers without restarting its phase.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `voice` is at least [`VOICE_COUNT`].
+    pub fn set_voice_adsr(&mut self, voice: usize, adsr1: u16, adsr2: u16) {
+        self.voices[voice].envelope.set_adsr(adsr1, adsr2);
+    }
+
+    /// Change a voice's loop target, in bytes of sound RAM.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `voice` is at least [`VOICE_COUNT`].
+    pub fn set_voice_repeat(&mut self, voice: usize, repeat: u32) {
+        self.voices[voice].repeat = repeat % RAM_SIZE as u32;
+    }
+
+    /// Set whether a voice feeds the reverb unit.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `voice` is at least [`VOICE_COUNT`].
+    pub fn set_voice_reverb(&mut self, voice: usize, send: bool) {
+        self.voices[voice].reverb_send = send;
+    }
+
+    /// Write a voice's current envelope level (`VxENVX`).
+    ///
+    /// # Panics
+    ///
+    /// Panics when `voice` is at least [`VOICE_COUNT`].
+    pub fn set_envelope_level(&mut self, voice: usize, level: u16) {
+        self.voices[voice].envelope.set_level(level);
+    }
+
+    /// Whether the voice reached an ADPCM end block since its last key-on (`ENDX`).
+    ///
+    /// # Panics
+    ///
+    /// Panics when `voice` is at least [`VOICE_COUNT`].
+    #[must_use]
+    pub fn voice_end_reached(&self, voice: usize) -> bool {
+        self.voices[voice].end_reached
+    }
+
     /// Whether the voice is still sounding (not finished, not released to zero).
     ///
     /// # Panics
@@ -308,6 +388,7 @@ impl Spu {
     fn next_block(&mut self, index: usize) {
         let v = &mut self.voices[index];
         if v.flags & adpcm::FLAG_END != 0 {
+            v.end_reached = true;
             if v.flags & adpcm::FLAG_REPEAT != 0 {
                 v.address = v.repeat;
             } else {
@@ -341,6 +422,33 @@ impl Spu {
             let v = &mut self.voices[index];
             v.history = [v.history[1], v.history[2], v.history[3], v.block[v.pushed]];
             v.pushed += 1;
+        }
+    }
+
+    /// Advance active voices and envelopes by `samples` 44.1 kHz ticks without mixing PCM output.
+    pub fn step_envelopes(&mut self, samples: usize) {
+        if samples == 0 || self.active_voices() == 0 {
+            return;
+        }
+        for _ in 0..samples {
+            let mut any_active = false;
+            for index in 0..VOICE_COUNT {
+                if !self.voices[index].active() {
+                    continue;
+                }
+                self.advance_history(index);
+                let v = &mut self.voices[index];
+                if v.ended {
+                    continue;
+                }
+                v.envelope.tick();
+                let step = u32::from(v.pitch).min(PITCH_MAX);
+                v.counter += step;
+                any_active |= v.active();
+            }
+            if !any_active {
+                break;
+            }
         }
     }
 

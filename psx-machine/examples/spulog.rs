@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! cargo build --release -p psx-machine --example spulog
-//! BOF3_DISC_DIR=/path/to/disc target/release/examples/spulog 3000 route.txt writes.log
+//! BOF3_DISC_DIR=/path/to/disc target/release/examples/spulog [--memcard0 card1.mcr] [--memcard1 card2.mcr] 3000 route.txt writes.log
 //! ```
 //!
 //! The route holds `MASK@FROM-UNTIL` words (hex pad mask, frames from up to but not including
@@ -39,9 +39,24 @@ fn route(path: &str) -> Result<Vec<Press>, Box<dyn std::error::Error>> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let [frames, route_path, out] = args.as_slice() else {
-        eprintln!("usage: spulog FRAMES ROUTE|- OUT (disc in BOF3_DISC_DIR)");
+    let mut memcards: [Option<PathBuf>; 2] = [None, None];
+    let mut positional = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if let Some(path) = arg.strip_prefix("--memcard0=") {
+            memcards[0] = Some(PathBuf::from(path));
+        } else if arg == "--memcard0" {
+            memcards[0] = Some(PathBuf::from(args.next().ok_or("--memcard0 needs a path")?));
+        } else if let Some(path) = arg.strip_prefix("--memcard1=") {
+            memcards[1] = Some(PathBuf::from(path));
+        } else if arg == "--memcard1" {
+            memcards[1] = Some(PathBuf::from(args.next().ok_or("--memcard1 needs a path")?));
+        } else {
+            positional.push(arg);
+        }
+    }
+    let [frames, route_path, out] = positional.as_slice() else {
+        eprintln!("usage: spulog [--memcard0 PATH] [--memcard1 PATH] FRAMES ROUTE|- OUT (disc in BOF3_DISC_DIR)");
         std::process::exit(2);
     };
     let dir = PathBuf::from(std::env::var_os("BOF3_DISC_DIR").ok_or("set BOF3_DISC_DIR")?);
@@ -49,6 +64,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let presses = route(route_path)?;
     let frames: u64 = frames.parse()?;
     let mut machine = Machine::boot_image(&image)?;
+    for (port, path) in memcards.iter().enumerate() {
+        if let Some(path) = path {
+            machine.load_memcard(port, path)?;
+        }
+    }
     machine.set_rasterize(false);
     machine.log_spu_writes();
     while machine.frame() < frames {

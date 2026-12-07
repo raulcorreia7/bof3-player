@@ -75,6 +75,17 @@ impl Envelope {
         }
     }
 
+    /// Update the ADSR registers without restarting the phase.
+    pub(crate) fn set_adsr(&mut self, adsr1: u16, adsr2: u16) {
+        self.adsr1 = adsr1;
+        self.adsr2 = adsr2;
+    }
+
+    /// Set the current level directly (psx-spx: writing `VxENVX`).
+    pub(crate) fn set_level(&mut self, level: u16) {
+        self.level = i32::from(level as i16).clamp(0, LEVEL_MAX);
+    }
+
     fn rate(&self) -> Rate {
         let a1 = i32::from(self.adsr1);
         let a2 = i32::from(self.adsr2);

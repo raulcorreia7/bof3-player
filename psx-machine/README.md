@@ -23,8 +23,8 @@ Guide: [psx-machine](../docs/crates.md#psx-machine). The hardware sources are in
 | Timers | the NTSC beam (263 lines, vertical blank at line 240, `IRQ0`) and the three root counters |
 | CD-ROM | the controller ports, the commands libcd sends, responses and interrupts, sectors to the CPU or DMA 3 |
 | MDEC | quantization and scale tables, macroblock decoding to 4-, 8-, 15- and 24-bit pixels, DMA 0 in and DMA 1 out |
-| SPU | registers, 512 KB sound RAM through the transfer port and DMA 4, a log of key-ons and sound RAM writes |
-| Kernel | stand-ins for the `A0`, `B0` and `C0` functions the game calls, exceptions, events, threads, pads, `Exec` |
+| SPU | registers, 512 KB sound RAM through the transfer port and DMA 4, voice envelopes (`ENVX`, `ENDX`) and optional PCM rendering via `psx-audio`, a log of key-ons and sound RAM writes |
+| Kernel | stand-ins for the `A0`, `B0` and `C0` functions the game calls, exceptions, events, threads, pads, 128 KB memory cards, `Exec` |
 
 The GPU log is the point of the crate. Each draw records its shape, vertices (before the drawing
 offset), colours, UVs, texture page, CLUT, depth, texture window, drawing offset and drawing area.
@@ -43,9 +43,10 @@ Nothing in this crate presents the frame. A front end uploads the RGBA frame (or
 through OpenGL ES, OpenGL or Vulkan, behind its own cargo feature, so the log, VRAM readback, the
 frame, headless tests and CI need no GPU.
 
-The SPU log records each key-on with the voice's start address, loop address, pitch, ADSR and
-volume, the fields `psx_audio::spu::VoiceSetup` takes; with `Spu::ram` it is enough to render the
-sounds with `psx-audio`. The machine mixes no audio; CD-DA and XA sectors are counted, not played.
+The SPU drives `psx-audio`'s voice engine as cycles advance so `ENVX` and `ENDX` track hardware
+envelopes, and also logs each key-on and sound RAM upload. `Machine::enable_audio_render(true)`
+captures interleaved stereo 44.1 kHz PCM per vertical blank (`Machine::last_vblank_pcm`); CD-DA and
+XA sectors are counted, not played.
 
 Unmapped reads return 0 and unmapped writes are dropped; the machine raises no bus errors. A DMA
 transfer runs to its end the moment it starts; MDEC output waits until the decoder holds the whole

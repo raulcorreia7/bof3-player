@@ -13,6 +13,7 @@ use crate::Halt;
 use crate::bus::physical;
 use crate::irq::Line;
 use crate::machine::Machine;
+use crate::memcard::{DirEntry, EV_SP_IOE, HW_CARD, MemCards, SECTOR_SIZE, SW_CARD};
 
 /// The end of the kernel's 64 KB of RAM; the machine handles every instruction fetch below it.
 pub(crate) const KERNEL_END: u32 = 0x1_0000;
@@ -82,6 +83,7 @@ pub struct Kernel {
     rand: u32,
     heap: (u32, u32),
     exec: Vec<ExecFrame>,
+    pub(crate) memcards: MemCards,
     /// Text the code printed through `printf`, `puts` and `putchar`.
     pub tty: String,
     /// Calls per function: (table, function) to count.
@@ -112,6 +114,7 @@ impl Default for Kernel {
             rand: 0,
             heap: (0, 0),
             exec: Vec::new(),
+            memcards: MemCards::default(),
             tty: String::new(),
             calls: std::collections::BTreeMap::new(),
         }
@@ -334,11 +337,23 @@ impl Machine {
                 self.bus.gpu.gp0(a0);
                 Flow::Return(0)
             }
-            0xAB | 0xAC => {
-                // No memory card: the slot answers with a timeout.
-                self.deliver(0xF400_0001, 0x0100)?;
-                Flow::Return(1)
-            }
+            0xAB => match self.kernel.memcards.card_info(a0) {
+                Some(spec) => {
+                    self.deliver(SW_CARD, spec)?;
+                    self.deliver(HW_CARD, spec)?;
+                    Flow::Return(1)
+                }
+                None => Flow::Return(0),
+            },
+            0xAC => match self.kernel.memcards.card_load(a0) {
+                Some((sw_spec, hw_spec)) => {
+                    self.deliver(SW_CARD, sw_spec)?;
+                    self.deliver(HW_CARD, hw_spec)?;
+                    Flow::Return(1)
+                }
+                None => Flow::Return(0),
+            },
+            0xAD => Flow::Return(a0),
             _ => return Err(self.unknown(0xA0, function)),
         })
     }
@@ -455,7 +470,37 @@ impl Machine {
                 self.kernel.hook = Some(a0);
                 Flow::Return(0)
             }
-            0x32..=0x36 => Flow::Return(u32::MAX),
+            0x32 => {
+                let path = self.string(a0);
+                Flow::Return(self.kernel.memcards.open(&path, a1).unwrap_or(u32::MAX))
+            }
+            0x33 => Flow::Return(self.kernel.memcards.lseek(a0, a1 as i32, a2).unwrap_or(u32::MAX)),
+            0x34 => match self.kernel.memcards.read(a0, a2 as usize) {
+                Some((bytes, is_async)) => {
+                    for (offset, &byte) in bytes.iter().enumerate() {
+                        self.bus.write8(a1.wrapping_add(offset as u32), byte);
+                    }
+                    if is_async {
+                        self.deliver(SW_CARD, EV_SP_IOE)?;
+                    }
+                    Flow::Return(bytes.len() as u32)
+                }
+                None => Flow::Return(u32::MAX),
+            },
+            0x35 => {
+                let count = a2 as usize;
+                let data: Vec<u8> = (0..count).map(|offset| self.bus.read8(a1.wrapping_add(offset as u32))).collect();
+                match self.kernel.memcards.write(a0, &data) {
+                    Some((written, is_async)) => {
+                        if is_async {
+                            self.deliver(SW_CARD, EV_SP_IOE)?;
+                        }
+                        Flow::Return(written as u32)
+                    }
+                    None => Flow::Return(u32::MAX),
+                }
+            }
+            0x36 => Flow::Return(if self.kernel.memcards.close(a0) { 0 } else { u32::MAX }),
             0x3D => {
                 self.kernel.tty.push(char::from(a0 as u8));
                 Flow::Return(a0)
@@ -466,18 +511,80 @@ impl Machine {
                 self.kernel.tty.push_str(&text);
                 Flow::Return(1)
             }
-            0x41 => Flow::Return(0),
-            0x42 | 0x43 => Flow::Return(0),
-            0x4A..=0x4C => Flow::Return(1),
-            0x4E | 0x50 => {
-                self.deliver(0xF400_0001, 0x0100)?;
-                Flow::Return(1)
+            0x41 => {
+                let dev = self.string(a0);
+                Flow::Return(u32::from(self.kernel.memcards.format(&dev)))
             }
+            0x42 => {
+                let pattern = self.string(a0);
+                match self.kernel.memcards.firstfile(&pattern) {
+                    Some(entry) => {
+                        self.write_direntry(a1, &entry);
+                        Flow::Return(a1)
+                    }
+                    None => Flow::Return(0),
+                }
+            }
+            0x43 => match self.kernel.memcards.nextfile() {
+                Some(entry) => {
+                    self.write_direntry(a0, &entry);
+                    Flow::Return(a0)
+                }
+                None => Flow::Return(0),
+            },
+            0x44 => {
+                let old = self.string(a0);
+                let new = self.string(a1);
+                Flow::Return(u32::from(self.kernel.memcards.rename(&old, &new)))
+            }
+            0x45 => {
+                let path = self.string(a0);
+                Flow::Return(u32::from(self.kernel.memcards.erase(&path)))
+            }
+            0x4A..=0x4C => Flow::Return(1),
+            0x4D => match self.kernel.memcards.card_info(a0) {
+                Some(spec) => {
+                    self.deliver(HW_CARD, spec)?;
+                    Flow::Return(1)
+                }
+                None => Flow::Return(0),
+            },
+            0x4E => {
+                let mut sector = [0u8; SECTOR_SIZE];
+                for (offset, byte) in sector.iter_mut().enumerate() {
+                    *byte = self.bus.read8(a2.wrapping_add(offset as u32));
+                }
+                match self.kernel.memcards.write_sector(a0, a1, &sector) {
+                    Some(spec) => {
+                        self.deliver(HW_CARD, spec)?;
+                        Flow::Return(1)
+                    }
+                    None => Flow::Return(0),
+                }
+            }
+            0x4F => match self.kernel.memcards.read_sector(a0, a1) {
+                Some((spec, bytes)) => {
+                    if let Some(sector) = bytes {
+                        for (offset, &byte) in sector.iter().enumerate() {
+                            self.bus.write8(a2.wrapping_add(offset as u32), byte);
+                        }
+                    }
+                    self.deliver(HW_CARD, spec)?;
+                    Flow::Return(1)
+                }
+                None => Flow::Return(0),
+            },
+            0x50 => Flow::Return(0),
             0x56 => Flow::Return(0x8000_0674),
             0x57 => Flow::Return(0x8000_0874),
+            0x58 => Flow::Return(self.kernel.memcards.last_chan()),
             0x5B => {
                 self.kernel.clear_pad = a0 != 0;
                 Flow::Return(1)
+            }
+            0x5C | 0x5D => {
+                let present = self.kernel.memcards.image(a0 as usize).is_some();
+                Flow::Return(if present { 0x01 } else { 0x11 })
             }
             _ => return Err(self.unknown(0xB0, function)),
         })
@@ -527,6 +634,17 @@ impl Machine {
     fn store_string(&mut self, address: u32, bytes: &[u8]) {
         for (offset, byte) in bytes.iter().chain(std::iter::once(&0)).enumerate() {
             self.bus.write8(address.wrapping_add(offset as u32), *byte);
+        }
+    }
+
+    fn write_direntry(&mut self, address: u32, entry: &DirEntry) {
+        let mut raw = [0u8; 40];
+        raw[..20].copy_from_slice(&entry.name);
+        raw[20..24].copy_from_slice(&entry.attr.to_le_bytes());
+        raw[24..28].copy_from_slice(&entry.size.to_le_bytes());
+        raw[32..36].copy_from_slice(&entry.head.to_le_bytes());
+        for (offset, byte) in raw.into_iter().enumerate() {
+            self.bus.write8(address.wrapping_add(offset as u32), byte);
         }
     }
 

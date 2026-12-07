@@ -15,6 +15,7 @@ pub mod gte;
 pub mod irq;
 mod machine;
 pub mod mdec;
+pub mod memcard;
 pub mod spu;
 pub mod timers;
 
@@ -95,6 +96,8 @@ pub enum Error {
     Disc(psx_cd::Error),
     /// The boot configuration or the executable is missing or malformed.
     Boot(String),
+    /// A memory card image could not be read or has the wrong size.
+    MemCard(String),
 }
 
 impl fmt::Display for Error {
@@ -102,6 +105,7 @@ impl fmt::Display for Error {
         match self {
             Self::Disc(error) => write!(f, "disc: {error}"),
             Self::Boot(message) => write!(f, "boot: {message}"),
+            Self::MemCard(message) => write!(f, "memcard: {message}"),
         }
     }
 }
@@ -110,7 +114,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Disc(error) => Some(error),
-            Self::Boot(_) => None,
+            Self::Boot(_) | Self::MemCard(_) => None,
         }
     }
 }

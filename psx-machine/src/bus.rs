@@ -199,13 +199,15 @@ impl Bus {
         }
     }
 
-    /// Brings the timers and the CD-ROM controller up to the current cycle and stamps the frame
-    /// count on the device logs.
+    /// Brings the timers, the SPU and the CD-ROM controller up to the current cycle and stamps the
+    /// frame count on the device logs.
     pub fn sync(&mut self) {
         let elapsed = self.timers.sync(self.cycles, &mut self.irq);
+        self.spu.sync(self.cycles);
         if elapsed.vblanks > 0 {
             for _ in 0..elapsed.vblanks {
                 self.gpu.vblank();
+                self.spu.vblank();
             }
             let frame = self.timers.frame;
             self.gpu.frame = frame;
@@ -218,6 +220,7 @@ impl Bus {
     fn read_io(&mut self, p: u32, width: Width) -> u32 {
         let shift = (p & 3) * 8;
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
+            self.spu.sync(self.cycles);
             let offset = p - 0x1F80_1C00;
             return match width {
                 Width::Word => u32::from(self.spu.read(offset)) | (u32::from(self.spu.read(offset + 2)) << 16),
@@ -254,6 +257,7 @@ impl Bus {
             Width::Word => 0xFFFF_FFFF,
         };
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
+            self.spu.sync(self.cycles);
             let offset = p - 0x1F80_1C00;
             match width {
                 Width::Word => {
@@ -303,7 +307,10 @@ impl Bus {
                     self.irq.raise(Line::Gpu);
                 }
             }
-            channel::SPU => self.spu.write_ram(&value.to_le_bytes()),
+            channel::SPU => {
+                self.spu.sync(self.cycles);
+                self.spu.write_ram(&value.to_le_bytes());
+            }
             channel::MDEC_IN => self.mdec.write(value),
             _ => {}
         }
@@ -314,7 +321,10 @@ impl Bus {
         match index {
             channel::GPU => self.gpu.read(),
             channel::CDROM => self.cdrom.read_data_word(),
-            channel::SPU => self.spu.read_word(),
+            channel::SPU => {
+                self.spu.sync(self.cycles);
+                self.spu.read_word()
+            }
             channel::MDEC_OUT => self.mdec.read(),
             _ => 0,
         }
