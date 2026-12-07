@@ -52,6 +52,17 @@ pub struct Upload {
     pub bytes: u32,
 }
 
+/// A halfword written to an SPU register.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RegisterWrite {
+    /// Vertical blanks counted before the write.
+    pub frame: u64,
+    /// Byte offset from 0x1F801C00.
+    pub offset: u16,
+    /// The halfword written.
+    pub value: u16,
+}
+
 /// The SPU state.
 pub struct Spu {
     regs: Vec<u16>,
@@ -59,6 +70,7 @@ pub struct Spu {
     transfer: u32,
     key_ons: Vec<KeyOn>,
     uploads: Vec<Upload>,
+    writes: Option<Vec<RegisterWrite>>,
     /// The frame number stamped on new log entries.
     pub frame: u64,
 }
@@ -73,7 +85,7 @@ impl Spu {
     /// An SPU with cleared registers and sound RAM.
     #[must_use]
     pub fn new() -> Self {
-        Self { regs: vec![0; 0x200], ram: vec![0; SPU_RAM_SIZE], transfer: 0, key_ons: Vec::new(), uploads: Vec::new(), frame: 0 }
+        Self { regs: vec![0; 0x200], ram: vec![0; SPU_RAM_SIZE], transfer: 0, key_ons: Vec::new(), uploads: Vec::new(), writes: None, frame: 0 }
     }
 
     /// Sound RAM.
@@ -99,6 +111,17 @@ impl Spu {
         &self.uploads
     }
 
+    /// Starts recording every register write; the sound RAM port is not a register.
+    pub fn log_writes(&mut self) {
+        self.writes.get_or_insert_with(Vec::new);
+    }
+
+    /// The register writes recorded since [`Spu::log_writes`].
+    #[must_use]
+    pub fn writes(&self) -> &[RegisterWrite] {
+        self.writes.as_deref().unwrap_or_default()
+    }
+
     /// The halfword register at `offset` from 0x1F801C00.
     #[must_use]
     pub fn read(&self, offset: u32) -> u16 {
@@ -113,6 +136,11 @@ impl Spu {
     /// Writes the halfword register at `offset` from 0x1F801C00.
     pub fn write(&mut self, offset: u32, value: u16) {
         let index = (offset as usize / 2) & 0x1FF;
+        if index != TRANSFER_FIFO
+            && let Some(writes) = &mut self.writes
+        {
+            writes.push(RegisterWrite { frame: self.frame, offset: (index * 2) as u16, value });
+        }
         match index {
             KON_LOW | KON_HIGH => {
                 let first = if index == KON_LOW { 0 } else { 16 };
@@ -175,5 +203,21 @@ impl Spu {
             self.transfer = (self.transfer + 1) & (SPU_RAM_SIZE as u32 - 1);
         }
         u32::from_le_bytes(word)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_write_log_records_registers_but_not_the_sound_ram_port() {
+        let mut spu = Spu::new();
+        spu.write(0x180, 0x3FFF);
+        spu.log_writes();
+        spu.frame = 7;
+        spu.write(0x180, 0x1234);
+        spu.write(0x1A8, 0xFFFF);
+        assert_eq!(spu.writes(), [RegisterWrite { frame: 7, offset: 0x180, value: 0x1234 }]);
     }
 }
