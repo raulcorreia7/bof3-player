@@ -380,12 +380,6 @@ impl Catalog {
         &self.groups
     }
 
-    /// All duplicate groups with count > 1.
-    #[must_use]
-    pub fn duplicate_groups(&self) -> Vec<crate::dedup::Group> {
-        self.groups.groups()
-    }
-
     /// How well `item` matches `query`.
     #[must_use]
     pub(crate) fn rank(item: &Item, query: &str) -> Rank {

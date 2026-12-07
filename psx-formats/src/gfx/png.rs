@@ -12,9 +12,6 @@ use png::{BitDepth, ColorType, Encoder};
 
 use crate::error::Error;
 
-/// The eight bytes every PNG starts with.
-pub const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-
 /// An 8-bit RGBA picture: four bytes per pixel, row-major.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Rgba {

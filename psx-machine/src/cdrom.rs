@@ -130,11 +130,6 @@ impl Cdrom {
         self.disc = Some(disc);
     }
 
-    /// The disc in the drive.
-    pub fn disc_mut(&mut self) -> Option<&mut (dyn Disc + 'static)> {
-        self.disc.as_deref_mut()
-    }
-
     fn stat(&self) -> u8 {
         let mut stat = if self.motor { STAT_MOTOR } else { 0 };
         stat |= match self.activity {
