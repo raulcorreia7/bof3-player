@@ -50,6 +50,7 @@ Avocado, DuckStation) and rustation, whose licence is unclear, were not used as 
 | CD-ROM ports and commands | CDROM Controller I/O Ports; CDROM Controller Command Summary; CDROM - Response Timings |
 | MDEC commands, decoding | MDEC I/O Ports; MDEC Commands; MDEC Decompression (zigzag order, run-length blocks, reference IDCT, YUV to RGB) |
 | SPU registers, transfers | SPU Voice Registers; SPU Control and Status Register; SPU Memory Access |
+| Memory cards | Memory Card Data Format; BIOS File Functions; BIOS Memory Card Functions |
 | Kernel functions | BIOS Function Summary; BIOS Event, Thread and Joypad Functions |
 | Exception dispatch, chains | BIOS Interrupt/Exception Handling |
 | Kernel RAM layout | BIOS Memory Map; BIOS Patches (`_patch_pad` offsets) |

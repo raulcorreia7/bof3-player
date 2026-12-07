@@ -8,6 +8,7 @@ use crate::bus::{Bus, physical};
 use crate::cpu::{Cpu, cop0};
 use crate::disc::{Disc, ImageDisc};
 use crate::exe::{Executable, SystemConfig};
+use crate::memcard;
 use crate::{Error, Halt};
 
 /// Cycles one instruction costs. The R3000A runs most instructions in one cycle from the
@@ -94,6 +95,47 @@ impl Machine {
         self.bus.cdrom.insert(disc);
     }
 
+    /// Inserts a 128 KiB memory card image into `port` (0 or 1).
+    ///
+    /// # Panics
+    ///
+    /// Panics when `port` is at least [`memcard::PORT_COUNT`].
+    pub fn insert_memcard(&mut self, port: usize, image: &[u8; memcard::CARD_SIZE]) {
+        self.kernel.memcards.insert(port, image);
+    }
+
+    /// Reads a 128 KiB `.mcr` image from `path` and inserts it into `port` (0 or 1).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::MemCard`] when the file cannot be read or is not 131,072 bytes long.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `port` is at least [`memcard::PORT_COUNT`].
+    pub fn load_memcard(&mut self, port: usize, path: impl AsRef<Path>) -> Result<(), Error> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path).map_err(|error| Error::MemCard(format!("{}: {error}", path.display())))?;
+        let image: &[u8; memcard::CARD_SIZE] = bytes.as_slice().try_into().map_err(|_| Error::MemCard(format!("{}: expected {} bytes, got {}", path.display(), memcard::CARD_SIZE, bytes.len())))?;
+        self.insert_memcard(port, image);
+        Ok(())
+    }
+
+    /// Removes any memory card from `port` (0 or 1).
+    ///
+    /// # Panics
+    ///
+    /// Panics when `port` is at least [`memcard::PORT_COUNT`].
+    pub fn remove_memcard(&mut self, port: usize) {
+        self.kernel.memcards.remove(port);
+    }
+
+    /// The 128 KiB memory card image inserted in `port`, if any.
+    #[must_use]
+    pub fn memcard(&self, port: usize) -> Option<&[u8; memcard::CARD_SIZE]> {
+        self.kernel.memcards.image(port)
+    }
+
     /// Loads a PS-X EXE and points the CPU at its entry, as the BIOS does after boot: the stack
     /// from the header, else `stack`, else 0x801FFF00.
     ///
@@ -155,6 +197,12 @@ impl Machine {
         self.bus.ram()
     }
 
+    /// The 1 KiB data-cache scratchpad.
+    #[must_use]
+    pub fn scratchpad(&self) -> &[u8] {
+        self.bus.scratchpad()
+    }
+
     /// VRAM, 1024×512 16-bit pixels, row-major.
     #[must_use]
     pub fn vram(&self) -> &[u16] {
@@ -194,6 +242,17 @@ impl Machine {
     #[must_use]
     pub fn spu_writes(&self) -> &[crate::spu::RegisterWrite] {
         self.bus.spu.writes()
+    }
+
+    /// Turns stereo SPU PCM mixing on or off; voice envelopes advance either way.
+    pub fn enable_audio_render(&mut self, enabled: bool) {
+        self.bus.spu.set_audio_render(enabled);
+    }
+
+    /// Interleaved stereo 44.1 kHz samples mixed during the last vertical blank.
+    #[must_use]
+    pub fn last_vblank_pcm(&self) -> &[i16] {
+        self.bus.spu.last_vblank_pcm()
     }
 
     /// Vertical blanks since power-on.

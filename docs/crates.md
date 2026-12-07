@@ -99,7 +99,8 @@ textures, sprites, sounds and whole frames as the game uses them. It needs no BI
 | `cdrom` | the CD-ROM controller and its command set |
 | `disc` | raw sectors and tracks from a `psx-cd` image or from memory |
 | `mdec` | the motion decoder: tables, macroblocks, output queue |
-| `spu` | SPU registers, sound RAM and the key-on log |
+| `memcard` | 128 KB memory card images and the BIOS backup-unit filesystem |
+| `spu` | SPU registers, sound RAM, voice envelopes (`ENVX`, `ENDX`), optional PCM rendering and the key-on log |
 | `exe` | PS-X EXE headers and `SYSTEM.CNF` |
 
 | Part | Reference |

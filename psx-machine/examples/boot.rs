@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! cargo build --release -p psx-machine --example boot
-//! BOF3_DISC_DIR=/path/to/disc target/release/examples/boot 600
+//! BOF3_DISC_DIR=/path/to/disc target/release/examples/boot [--memcard0 card1.mcr] [--memcard1 card2.mcr] [600]
 //! ```
 
 use std::collections::BTreeMap;
@@ -18,9 +18,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("set BOF3_DISC_DIR to the folder that holds the disc image");
         std::process::exit(2);
     };
+    let mut memcards: [Option<PathBuf>; 2] = [None, None];
+    let mut positional = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if let Some(path) = arg.strip_prefix("--memcard0=") {
+            memcards[0] = Some(PathBuf::from(path));
+        } else if arg == "--memcard0" {
+            memcards[0] = Some(PathBuf::from(args.next().ok_or("--memcard0 needs a path")?));
+        } else if let Some(path) = arg.strip_prefix("--memcard1=") {
+            memcards[1] = Some(PathBuf::from(path));
+        } else if arg == "--memcard1" {
+            memcards[1] = Some(PathBuf::from(args.next().ok_or("--memcard1 needs a path")?));
+        } else {
+            positional.push(arg);
+        }
+    }
+    let frames: u64 = positional.first().and_then(|value| value.parse().ok()).unwrap_or(600);
     let image = if dir.is_dir() { psx_cd::discover_image(&dir)? } else { dir };
-    let frames: u64 = std::env::args().nth(1).and_then(|value| value.parse().ok()).unwrap_or(600);
     let mut machine = Machine::boot_image(&image)?;
+    for (port, path) in memcards.iter().enumerate() {
+        if let Some(path) = path {
+            machine.load_memcard(port, path)?;
+        }
+    }
     let result = machine.run_frames(frames, frames * 400_000);
     println!("frames run: {}", machine.frame());
     println!("instructions: {}", machine.instructions());

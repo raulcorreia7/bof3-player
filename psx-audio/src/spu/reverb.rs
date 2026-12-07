@@ -117,6 +117,13 @@ impl Reverb {
         self.regs = *preset;
     }
 
+    /// Write one reverb register (`0..32`, matching `0x1C0..=0x1FE`).
+    pub(crate) fn set_register(&mut self, index: usize, value: u16) {
+        if let Some(slot) = self.regs.get_mut(index) {
+            *slot = value;
+        }
+    }
+
     /// Move the work area; this also resets the buffer address (psx-spx: writing
     /// mBASE sets the current buffer address).
     pub(crate) fn set_base(&mut self, base: u32) {

@@ -111,6 +111,44 @@ fn spu_dma_fills_sound_ram_at_the_transfer_address() {
     assert_eq!((spu.uploads()[0].address, spu.uploads()[0].bytes), (0x800, 8));
 }
 
+#[test]
+fn spu_envx_progresses_across_frames_on_key_on_and_key_off() {
+    let mut machine = Machine::new();
+    machine.enable_audio_render(true);
+    idle(&mut machine, 0);
+
+    // Upload a looping non-zero ADPCM block at 0x1000 and configure voice 0.
+    let bus = machine.bus_mut();
+    bus.write16(0x1F80_1DA6, 0x0200);
+    bus.write16(0x1F80_1DA8, 0x0700); // FLAG_END | FLAG_REPEAT | FLAG_LOOP_START
+    for _ in 0..7 {
+        bus.write16(0x1F80_1DA8, 0x2222);
+    }
+    bus.write16(0x1F80_1D80, 0x3FFF); // MVOLL
+    bus.write16(0x1F80_1D82, 0x3FFF); // MVOLR
+    bus.write16(0x1F80_1C00, 0x3FFF); // V0VOLL
+    bus.write16(0x1F80_1C02, 0x3FFF); // V0VOLR
+    bus.write16(0x1F80_1C04, 0x1000); // V0PITCH
+    bus.write16(0x1F80_1C06, 0x0200); // V0START = 0x1000
+    bus.write16(0x1F80_1C08, (7 << 10) | (5 << 4) | 7); // attack -> decay to 0x4000
+    bus.write16(0x1F80_1C0A, (1 << 14) | (31 << 8) | 8); // flat sustain, release shift 8
+    bus.write16(0x1F80_1D88, 1); // KON voice 0
+    assert_eq!(bus.read16(0x1F80_1C0C), 0);
+
+    // Run two NTSC frames (frame 0 starts at line 0; frame 2 spans a full 263-line frame):
+    // ENVX reaches sustain near 0x4000 and PCM is captured for the VBlank.
+    machine.run_frames(2, 1_000_000).unwrap();
+    let sustained = machine.bus_mut().read16(0x1F80_1C0C);
+    assert!(sustained > 0x3800 && sustained <= 0x4800, "ENVX reached sustain: {sustained:#x}");
+    assert!(machine.last_vblank_pcm().len() >= 735 * 2);
+    assert!(machine.last_vblank_pcm().iter().any(|&s| s != 0));
+
+    // Key off and run two frames: ENVX releases down to zero.
+    machine.bus_mut().write16(0x1F80_1D8C, 1); // KOFF voice 0
+    machine.run_frames(2, 1_000_000).unwrap();
+    assert_eq!(machine.bus_mut().read16(0x1F80_1C0C), 0, "ENVX returned to zero after key-off");
+}
+
 const MDEC_DATA: u32 = 0x1F80_1820;
 const MDEC_STATUS: u32 = 0x1F80_1824;
 
