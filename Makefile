@@ -62,7 +62,7 @@ format: need-cargo ## Format with cargo fmt; CHECK=1 only verifies.
 lint: need-deny ## Run clippy with warnings denied, cargo deny and the repository checks.
 	cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
 	cargo deny check
-	python3 scripts/check-layers.py
+	python3 tools/check-layers.py
 
 check: ## The full gate: format check, lint and test, and a no-default-features check.
 	$(MAKE) format CHECK=1
