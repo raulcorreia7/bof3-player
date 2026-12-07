@@ -806,7 +806,6 @@ dependencies = [
  "bof3player",
  "cbindgen 0.29.4",
  "cc",
- "emi",
  "psx-capi",
  "psx-cd",
  "psx-formats",
@@ -5003,7 +5002,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "tempfile",
 ]
 
 [[package]]
