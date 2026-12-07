@@ -49,15 +49,15 @@ cargo lines in `Makefile`.
 
 ## Run
 
-Run from the repository root. `Breath of Fire III.cue` stands for your CUE sheet; its BIN tracks sit
+Run from the repository root. `Breath of Fire III (USA).cue` stands for your CUE sheet; its BIN tracks sit
 next to it.
 
 ```sh
-bin/bof3player -i "Breath of Fire III.cue" doctor
-bin/bof3player -i "Breath of Fire III.cue" list --type music
-bin/bof3player -i "Breath of Fire III.cue" render --format flac -o song.flac "music:BGMOPN#0"
-bin/bof3player-tui -i "Breath of Fire III.cue"
-bin/bof3player-gui -i "Breath of Fire III.cue"
+bin/bof3player -i "Breath of Fire III (USA).cue" doctor
+bin/bof3player -i "Breath of Fire III (USA).cue" list --type music
+bin/bof3player -i "Breath of Fire III (USA).cue" render --format flac -o song.flac "music:BGMOPN#0"
+bin/bof3player-tui -i "Breath of Fire III (USA).cue"
+bin/bof3player-gui -i "Breath of Fire III (USA).cue"
 ```
 
 `bof3player` is the command line, `bof3player-tui` the terminal browser and `bof3player-gui` the

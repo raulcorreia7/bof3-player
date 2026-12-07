@@ -2,7 +2,7 @@
 
 Three tools read a *Breath of Fire III* disc image:
 
-- `bof3player`: the command line (list, search, play, render, export, verify, doctor). With no
+- `bof3player`: the command line (doctor, list, search, info, play, render, export, verify, stats, music). With no
   command it prints a usage line.
 - `bof3player-tui`: the terminal browser. It takes the shared switches and no command.
 - `bof3player-gui`: the window.
@@ -38,7 +38,7 @@ analyzer, and export to WAV, FLAC, Ogg Vorbis and native files. It uses [gpui](h
 and runs on Linux, macOS and Windows. `make build-gui` builds it alone. Run it from the repository root:
 
 ```sh
-bin/bof3player-gui -i "Breath of Fire III.cue"
+bin/bof3player-gui -i "Breath of Fire III (USA).cue"
 ```
 
 On Linux, gpui needs the Wayland or X11, xkbcommon, fontconfig and Vulkan development packages.
@@ -101,15 +101,15 @@ file is reported and skipped.
 
 ## Commands
 
-`list`, `search`, `info`, `play`, `render`, `export`, `verify`, `stats` and `music` (`bof3player --help` gives each purpose and alias).
+`doctor`, `list`, `search`, `info`, `play`, `render`, `export`, `verify`, `stats` and `music` (`bof3player --help` gives each purpose and alias).
 
 `--json` works for `list`, `search`, `info`, `stats` and `music`. `-q/--quiet` drops the
 `(n of total shown)` and `wrote` lines, which helps in scripts. A first argument that is not a
 command is a search query: `bof3player battle` plays the best match.
 
 ```sh
-bin/bof3player -i GAME.cue doctor
-bin/bof3player -i GAME.cue list --type music
+bin/bof3player -i "Breath of Fire III (USA).cue" doctor
+bin/bof3player -i "Breath of Fire III (USA).cue" list --type music
 bin/bof3player search "music"
 bin/bof3player play music:ITEM#0 --loops 1
 bin/bof3player render music:ITEM#0 --format flac -o opening.flac

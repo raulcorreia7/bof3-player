@@ -8,7 +8,7 @@ SHELL := bash
 
 BIN_DIR := bin
 RELEASE_DIR := $(abspath $(or $(CARGO_TARGET_DIR),target))/release
-# Passed to run-tui and run-gui, e.g. make run-tui ARGS='-i "Breath of Fire III.cue"'.
+# Passed to run-tui and run-gui, e.g. make run-tui ARGS='-i "Breath of Fire III (USA).cue"'.
 ARGS ?=
 CLI_BINS := bof3player bof3player-tui
 GUI_BINS := bof3player-gui
