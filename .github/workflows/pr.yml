@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     uses: raulcorreia7/bof3/.github/workflows/pr.yml@132d3e9b511c9c8fbf371f9edb2efac3d0f07f27 # main
