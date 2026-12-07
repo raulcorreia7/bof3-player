@@ -51,15 +51,6 @@ impl Mode {
             _ => None,
         }
     }
-
-    /// The pixels one word holds.
-    pub fn pixels_per_word(self) -> usize {
-        match self {
-            Mode::Four => 4,
-            Mode::Eight => 2,
-            Mode::Fifteen => 1,
-        }
-    }
 }
 
 /// A block of frame buffer words: a CLUT or an image.

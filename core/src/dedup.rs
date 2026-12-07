@@ -65,17 +65,6 @@ impl Groups {
         result
     }
 
-    /// Whether this item is a non-canonical duplicate in its group.
-    #[must_use]
-    pub fn is_duplicate(&self, item_id: &str) -> bool {
-        for members in self.map.values() {
-            if members.len() > 1 && members.contains(&item_id.to_string()) && members[0] != item_id {
-                return true;
-            }
-        }
-        false
-    }
-
     /// The canonical item id for the group containing this item.
     #[must_use]
     pub fn canonical_of(&self, item_id: &str) -> Option<String> {

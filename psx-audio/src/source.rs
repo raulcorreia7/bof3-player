@@ -175,31 +175,11 @@ impl<'a> MemorySource<'a> {
         self.add_blob(path, Arc::new(SliceBlob(bytes)))
     }
 
-    /// Add a file that owns its bytes.
-    pub fn add_owned(&mut self, path: &str, bytes: Vec<u8>) -> &mut Self {
-        self.add_blob(path, Arc::new(OwnedBlob(bytes)))
-    }
-
     /// Add a file backed by any blob (a streaming reader, an engine VFS handle).
     pub fn add_blob(&mut self, path: &str, blob: Arc<dyn Blob + 'a>) -> &mut Self {
         let shown = path.trim_start_matches('/').replace('\\', "/");
         self.files.insert(normalize(path), (shown, blob));
         self
-    }
-}
-
-#[derive(Debug)]
-struct OwnedBlob(Vec<u8>);
-
-impl Blob for OwnedBlob {
-    fn len(&self) -> u64 {
-        self.0.len() as u64
-    }
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize> {
-        SliceBlob(&self.0).read_at(offset, buf)
-    }
-    fn as_slice(&self) -> Option<&[u8]> {
-        Some(&self.0)
     }
 }
 

@@ -60,12 +60,6 @@ impl Timers {
         self.line
     }
 
-    /// Whether the beam is in the vertical blank.
-    #[must_use]
-    pub fn in_vblank(&self) -> bool {
-        self.line >= VBLANK_LINE
-    }
-
     /// Advances the beam and the counters to CPU cycle `now`.
     pub fn sync(&mut self, now: u64, irq: &mut Irq) -> Elapsed {
         let delta = now.saturating_sub(self.last_sync);

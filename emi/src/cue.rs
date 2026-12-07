@@ -77,11 +77,6 @@ impl Cue {
         let byte1 = self.program | if self.use_cue_volume { CUE_VOLUME } else { 0 };
         [self.alias_bank & RESERVED_ALIAS, byte1, (self.tone << 4) | (self.group & 0x0f), (self.layers << 5) | (self.voice & VOICE_MASK)]
     }
-
-    /// The cue id the dispatcher keys this record with, `(bank << 8) | index`.
-    pub fn cue_id(bank: u8, index: usize) -> u16 {
-        (u16::from(bank) << 8) | (index as u16 & 0xff)
-    }
 }
 
 /// One bank's cue records, in record-index order.
