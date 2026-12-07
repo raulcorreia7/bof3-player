@@ -4,28 +4,11 @@ bof3-player plays the music and sound of *Breath of Fire III* (PlayStation) from
 It is a Cargo workspace (`app`, `capi`, `core`, `emi`, `psx-audio`, `psx-capi`, `psx-cd`, `psx-formats`, `psx-machine`) with three tools (`bof3player`, `bof3player-tui`, `bof3player-gui`), two C interfaces (`capi`, `psx-capi`) and a Rust library. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md),
 then the doc for the area you change.
 
-## Build and test
+## Build and check
 
-Rust 1.88 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player`,
+Rust 1.100 or later, edition 2024. Run from this folder. `make build` links `bin/bof3player`,
 `bin/bof3player-tui` and `bin/bof3player-gui`; run those, not `cargo run`. `make help` lists the targets.
-
-```sh
-make build
-cargo test --workspace --all-features
-```
-
-## Gate
-
-Run before every report; CI runs the same checks:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-features --all-targets -- -D warnings
-cargo test --workspace --all-features
-cargo check -p psx-formats -p emi -p psx-audio -p bof3player --no-default-features
-cargo deny check
-python3 scripts/check-layers.py
-```
+Run `make check` before every report; CI runs the same checks.
 
 ## Rules
 

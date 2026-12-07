@@ -139,7 +139,7 @@ No packaged emulator offers a bus that records GPU and SPU traffic and a BIOS re
 | Candidate | Licence | Why it is not used |
 | --- | --- | --- |
 | `trapezoid-core` 0.3.0 | MIT | Bus trait and GTE are private; `Psx::new` requires a BIOS file. Its GTE author consulted DuckStation's GPL code (upstream commit 72d2d2d), so the GTE is written here from psx-spx. |
-| `rsemu` 0.0.8 | MIT | Needs Rust 1.91 (the workspace supports 1.88); no GTE, no PlayStation board. |
+| `rsemu` 0.0.8 | MIT | Needs Rust 1.91; no GTE, no PlayStation board. |
 | `playastation` 0.1.0 | WTFPL | Not on the `cargo deny` licence list. |
 | rustation, Mednafen/Beetle, PCSX-Redux, Avocado, DuckStation | GPL, unclear or non-commercial | Not MIT-compatible; nothing was copied. |
 

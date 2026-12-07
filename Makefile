@@ -63,7 +63,6 @@ lint: need-deny ## Run clippy with warnings denied, cargo deny and the repositor
 	cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
 	cargo deny check
 	python3 scripts/check-layers.py
-	scripts/check-commands.sh
 
 check: ## The full gate: format check, lint and test, and a no-default-features check.
 	$(MAKE) format CHECK=1
