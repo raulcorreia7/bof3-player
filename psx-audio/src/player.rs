@@ -22,6 +22,10 @@ const SEEK_CHUNK_FRAMES: usize = 2048;
 const CDDA_WINDOW_FRAMES: usize = 8192;
 /// Sectors read per window from an XA stream.
 const XA_WINDOW_SECTORS: usize = 32;
+/// Decoded PCM samples in one XA sector (18 sound groups).
+const XA_SECTOR_SAMPLES: usize = 4032;
+/// Pre-allocated sample buffer for [`Player::render_f32`].
+const SCRATCH_SAMPLES: usize = 4096;
 /// CD-DA is fixed by the format: 44.1 kHz, two channels, 16-bit.
 const CDDA_RATE: u32 = 44_100;
 const CDDA_CHANNELS: u32 = 2;
@@ -121,7 +125,7 @@ impl<'a> XaEngine<'a> {
             window_sectors: 0,
             sector_index: 0,
             next_read_sector: piece.first_sector,
-            pending: Vec::new(),
+            pending: Vec::with_capacity(XA_SECTOR_SAMPLES),
             pending_cursor: 0,
             decoded_sectors: 0,
             frames: 0,
@@ -354,7 +358,7 @@ impl core::fmt::Debug for Player<'_> {
 impl<'a> Player<'a> {
     /// Wrap `engine`.
     pub fn new(engine: impl Engine + 'a) -> Self {
-        Self { engine: Box::new(engine), gain_q12: GAIN_ONE, stopped: false, scratch: Vec::new() }
+        Self { engine: Box::new(engine), gain_q12: GAIN_ONE, stopped: false, scratch: alloc::vec![0i16; SCRATCH_SAMPLES] }
     }
 
     /// Play `stream` of an XA file through its channel decoder.
@@ -452,17 +456,39 @@ impl<'a> Player<'a> {
 
     /// Render interleaved 32-bit float PCM in `-1.0..1.0`.
     pub fn render_f32(&mut self, out: &mut [f32]) -> Result<usize> {
+        let channels = self.engine.channels() as usize;
+        if !out.len().is_multiple_of(channels) {
+            return Err(Error::invalid("buffer must hold whole audio frames"));
+        }
+        if self.stopped || out.is_empty() {
+            return Ok(0);
+        }
         let mut scratch = core::mem::take(&mut self.scratch);
-        scratch.resize(out.len(), 0);
-        let result = self.render_i16(&mut scratch);
-        if let Ok(frames) = &result {
-            let samples = frames * self.engine.channels() as usize;
-            for (dst, src) in out.iter_mut().zip(&scratch[..samples]) {
-                *dst = f32::from(*src) / 32768.0;
+        let chunk_samples = (scratch.len() / channels).max(1) * channels;
+        let mut total_frames = 0;
+        let mut result = Ok(());
+        for dst_chunk in out.chunks_mut(chunk_samples) {
+            let buf = &mut scratch[..dst_chunk.len()];
+            match self.render_i16(buf) {
+                Ok(0) => break,
+                Ok(frames) => {
+                    let samples = frames * channels;
+                    for (dst, src) in dst_chunk[..samples].iter_mut().zip(&buf[..samples]) {
+                        *dst = f32::from(*src) / 32768.0;
+                    }
+                    total_frames += frames;
+                    if samples < dst_chunk.len() {
+                        break;
+                    }
+                }
+                Err(err) => {
+                    result = Err(err);
+                    break;
+                }
             }
         }
         self.scratch = scratch;
-        result
+        result.map(|()| total_frames)
     }
 
     /// Render the rest of the stream. Never call this on a forever-looping player.
@@ -487,5 +513,67 @@ impl<'a> Player<'a> {
             let scaled = (i32::from(*sample) * self.gain_q12) >> GAIN_BITS;
             *sample = scaled.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct RampEngine {
+        next: i16,
+        remaining_frames: usize,
+        channels: u32,
+    }
+
+    impl Engine for RampEngine {
+        fn render(&mut self, out: &mut [i16]) -> Result<usize> {
+            let channels = self.channels as usize;
+            let frames = (out.len() / channels).min(self.remaining_frames);
+            for sample in &mut out[..frames * channels] {
+                *sample = self.next;
+                self.next = self.next.wrapping_add(1);
+            }
+            self.remaining_frames -= frames;
+            Ok(frames)
+        }
+        fn seek(&mut self, _: f64) -> Result<()> {
+            Ok(())
+        }
+        fn rate(&self) -> u32 {
+            44_100
+        }
+        fn channels(&self) -> u32 {
+            self.channels
+        }
+        fn duration(&self) -> f64 {
+            1.0
+        }
+        fn position(&self) -> f64 {
+            0.0
+        }
+    }
+
+    #[test]
+    fn render_f32_chunks_large_output_without_growing_scratch() {
+        let mut player = Player::new(RampEngine { next: 0, remaining_frames: 5000, channels: 2 });
+        let cap = player.scratch.capacity();
+        assert_eq!(cap, SCRATCH_SAMPLES);
+        let mut out = alloc::vec![0.0f32; 12_000];
+        let frames = player.render_f32(&mut out).unwrap();
+        assert_eq!(frames, 5000);
+        assert_eq!(player.scratch.capacity(), cap);
+        assert_eq!(out[0], 0.0);
+        assert_eq!(out[9999], 9999.0 / 32768.0);
+    }
+
+    #[test]
+    fn render_f32_rejects_partial_frame_before_rendering() {
+        let mut player = Player::new(RampEngine { next: 1, remaining_frames: 100, channels: 2 });
+        let mut out = alloc::vec![0.0f32; SCRATCH_SAMPLES + 1];
+        assert!(player.render_f32(&mut out).is_err());
+        let mut aligned = alloc::vec![0.0f32; 2];
+        assert_eq!(player.render_f32(&mut aligned).unwrap(), 1);
+        assert_eq!(aligned[0], 1.0 / 32768.0);
     }
 }
