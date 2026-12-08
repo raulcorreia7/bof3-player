@@ -5,9 +5,8 @@
 //! count to the device with a linear resampler. The audio callback shares a
 //! small state block with the UI thread; the UI only holds the lock briefly.
 
-use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use bof3player::Player;
@@ -25,6 +24,8 @@ pub fn clock(seconds: f64) -> String {
 const CHUNK_FRAMES: usize = 1024;
 /// Samples kept for the spectrum analysis.
 pub const SCOPE_SAMPLES: usize = 4096;
+/// Pre-allocated float conversion buffer for non-float device callbacks.
+const CALLBACK_SCRATCH_SAMPLES: usize = 8192;
 /// Pace of the silent output used by `--mute`.
 const MUTE_BLOCK_FRAMES: usize = 512;
 
@@ -88,7 +89,9 @@ struct Inner {
     prev: [f32; 2],
     cur: [f32; 2],
     frac: f64,
-    scope: VecDeque<f32>,
+    scope: Box<[f32; SCOPE_SAMPLES]>,
+    scope_pos: usize,
+    scope_len: usize,
 }
 
 impl Inner {
@@ -101,13 +104,36 @@ impl Inner {
         self.ended = false;
     }
 
+    fn clear_scope(&mut self) {
+        self.scope_pos = 0;
+        self.scope_len = 0;
+    }
+
+    fn push_scope(&mut self, sample: f32) {
+        self.scope[self.scope_pos] = sample;
+        self.scope_pos = (self.scope_pos + 1) % SCOPE_SAMPLES;
+        if self.scope_len < SCOPE_SAMPLES {
+            self.scope_len += 1;
+        }
+    }
+
+    fn copy_scope(&self, dst: &mut Vec<f32>) {
+        dst.clear();
+        if self.scope_len < SCOPE_SAMPLES {
+            dst.extend_from_slice(&self.scope[..self.scope_len]);
+        } else {
+            dst.extend_from_slice(&self.scope[self.scope_pos..]);
+            dst.extend_from_slice(&self.scope[..self.scope_pos]);
+        }
+    }
+
     /// Next source frame as stereo.
     fn next_frame(&mut self) -> [f32; 2] {
         if self.chunk_pos >= self.chunk_len {
-            let want = CHUNK_FRAMES * self.src_channels;
-            self.chunk.resize(want, 0.0);
-            let frames = self.player.as_mut().map_or(0, |p| p.render_f32(&mut self.chunk));
-            self.chunk_len = frames * self.src_channels;
+            let channels = self.src_channels.max(1);
+            let want = CHUNK_FRAMES.min(self.chunk.len() / channels) * channels;
+            let frames = self.player.as_mut().map_or(0, |p| p.render_f32(&mut self.chunk[..want]));
+            self.chunk_len = frames * channels;
             self.chunk_pos = 0;
             if frames == 0 {
                 self.ended = true;
@@ -162,9 +188,13 @@ impl Shared {
 
     /// Fill `out` (interleaved, `dev_channels` per frame).
     fn fill(&self, out: &mut [f32]) {
-        let mut inner = self.lock();
-        let channels = self.dev_channels;
         out.fill(0.0);
+        let mut inner = match self.inner.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(err)) => err.into_inner(),
+            Err(TryLockError::WouldBlock) => return,
+        };
+        let channels = self.dev_channels;
         if inner.player.is_none() || inner.paused || inner.ended {
             self.peak_left.store(0, Ordering::Relaxed);
             self.peak_right.store(0, Ordering::Relaxed);
@@ -188,10 +218,7 @@ impl Shared {
             };
             // The analyzer and the meters tap the signal before volume and mute, so they keep
             // moving when the output is quiet or off.
-            if inner.scope.len() >= SCOPE_SAMPLES {
-                inner.scope.pop_front();
-            }
-            inner.scope.push_back((l + r) * 0.5);
+            inner.push_scope((l + r) * 0.5);
             peak_l = peak_l.max(l.abs());
             peak_r = peak_r.max(r.abs());
             let (l, r) = (l * volume, r * volume);
@@ -251,13 +278,15 @@ impl Deck {
                 src_channels: 2,
                 paused: false,
                 ended: false,
-                chunk: Vec::new(),
+                chunk: vec![0.0; CHUNK_FRAMES * 2],
                 chunk_pos: 0,
                 chunk_len: 0,
                 prev: [0.0; 2],
                 cur: [0.0; 2],
                 frac: 0.0,
-                scope: VecDeque::new(),
+                scope: Box::new([0.0; SCOPE_SAMPLES]),
+                scope_pos: 0,
+                scope_len: 0,
             }),
             volume: AtomicU32::new(0.8f32.to_bits()),
             muted: AtomicBool::new(false),
@@ -301,14 +330,18 @@ impl Deck {
         let stream = match config.sample_format() {
             cpal::SampleFormat::F32 => device.build_output_stream(stream_config, move |data: &mut [f32], _: &cpal::OutputCallbackInfo| worker.fill(data), on_error, None),
             cpal::SampleFormat::I16 => {
-                let mut scratch = Vec::new();
+                let channels = shared.dev_channels;
+                let chunk_samples = (CALLBACK_SCRATCH_SAMPLES / channels).max(1) * channels;
+                let mut scratch = vec![0.0f32; chunk_samples];
                 device.build_output_stream(
                     stream_config,
                     move |data: &mut [i16], _: &cpal::OutputCallbackInfo| {
-                        scratch.resize(data.len(), 0.0);
-                        worker.fill(&mut scratch);
-                        for (d, s) in data.iter_mut().zip(&scratch) {
-                            *d = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+                        for chunk in data.chunks_mut(scratch.len()) {
+                            let buf = &mut scratch[..chunk.len()];
+                            worker.fill(buf);
+                            for (d, s) in chunk.iter_mut().zip(buf.iter()) {
+                                *d = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+                            }
                         }
                     },
                     on_error,
@@ -329,7 +362,7 @@ impl Deck {
         inner.src_channels = player.channels();
         inner.player = Some(Box::new(player));
         inner.paused = false;
-        inner.scope.clear();
+        inner.clear_scope();
         inner.reset_stream();
         self.shared.finished.store(false, Ordering::Relaxed);
     }
@@ -428,8 +461,7 @@ impl Deck {
     pub fn analyze(&self, spectrum: &mut crate::spectrum::Spectrum) {
         if self.is_loaded() && !self.paused() {
             let mut samples = self.samples.lock().unwrap_or_else(PoisonError::into_inner);
-            samples.clear();
-            samples.extend(&self.shared.lock().scope);
+            self.shared.lock().copy_scope(&mut samples);
             spectrum.update(&samples, self.output_rate());
         } else {
             spectrum.fade();
@@ -438,7 +470,10 @@ impl Deck {
 
     /// The last output samples (mono mix), oldest first.
     pub fn scope(&self) -> Vec<f32> {
-        self.shared.lock().scope.iter().copied().collect()
+        let inner = self.shared.lock();
+        let mut out = Vec::with_capacity(inner.scope_len);
+        inner.copy_scope(&mut out);
+        out
     }
 }
 
@@ -490,9 +525,34 @@ mod tests {
         shared.fill(&mut out);
         assert!(out.iter().all(|&sample| sample == 0.0), "the output is silent");
         assert!(f32::from_bits(shared.peak_left.load(Ordering::Relaxed)) > 0.1, "the meters move");
-        let scope: Vec<f32> = shared.lock().scope.iter().copied().collect();
+        let mut scope = Vec::with_capacity(SCOPE_SAMPLES);
+        shared.lock().copy_scope(&mut scope);
         let mut spectrum = Spectrum::new(48);
         spectrum.update(&scope, 44_100);
         assert!(spectrum.levels.iter().any(|&level| level > 0.1), "{:?}", spectrum.levels);
+    }
+
+    #[test]
+    fn scope_ring_preserves_chronological_order_across_wrap() {
+        let shared = Deck::make_shared(44_100, 2);
+        let mut inner = shared.lock();
+        let total = SCOPE_SAMPLES + 123;
+        for i in 0..total {
+            inner.push_scope(i as f32);
+        }
+        let mut out = Vec::new();
+        inner.copy_scope(&mut out);
+        assert_eq!(out.len(), SCOPE_SAMPLES);
+        assert_eq!(out[0], 123.0);
+        assert_eq!(out[SCOPE_SAMPLES - 1], (total - 1) as f32);
+    }
+
+    #[test]
+    fn fill_outputs_silence_without_blocking_when_locked() {
+        let shared = Deck::make_shared(44_100, 2);
+        let _guard = shared.lock();
+        let mut out = vec![1.0f32; 64];
+        shared.fill(&mut out);
+        assert!(out.iter().all(|&sample| sample == 0.0));
     }
 }
