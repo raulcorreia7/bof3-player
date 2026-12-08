@@ -178,18 +178,18 @@ impl Save {
     /// `loops` passes of its loop window, or of the whole item when it has no
     /// window, then the `fade` seconds at the end fade out. Other types
     /// render once, without fade.
-    pub fn start(library: &'static Library<'static>, item: &Item, player_options: PlayerOptions, dir: &Path, export: ExportOptions) -> Result<Self, String> {
+    pub fn start(library: &Library<'_>, item: &Item, player_options: PlayerOptions, dir: &Path, export: ExportOptions) -> Result<Self, String> {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         Self::start_to(library, item, player_options, export_path(dir, item, export.format.extension()), export)
     }
 
     /// Start exporting `item` into the file `file`; the options act as in [`Save::start`]. The
     /// folder of `file` must exist.
-    pub fn start_to(library: &'static Library<'static>, item: &Item, player_options: PlayerOptions, file: PathBuf, export: ExportOptions) -> Result<Self, String> {
+    pub fn start_to(library: &Library<'_>, item: &Item, player_options: PlayerOptions, file: PathBuf, export: ExportOptions) -> Result<Self, String> {
         if !item.playable {
             return Err(format!("{} carries no audio: {}", item.id, item.detail));
         }
-        let mut player = library.player_with(item, player_options).map_err(|e| e.to_string())?;
+        let mut player = library.player_owned(item, player_options).map_err(|e| e.to_string())?;
         let music = item.media_type == crate::catalog::MediaType::Music;
         let window = player.loop_window().filter(|_| music);
         let requested = export.loops.unwrap_or(1).max(1);
@@ -339,7 +339,7 @@ pub fn absolute(path: &Path) -> PathBuf {
 
 /// The bytes and file extension of an item's native package: MIDI for music, VAG for a sample,
 /// VAB for a bank, or with `sequence` the game's own sequence package of a music item.
-pub fn native_package(library: &Library<'static>, item: &Item, sequence: bool) -> Result<(Vec<u8>, &'static str), String> {
+pub fn native_package(library: &Library<'_>, item: &Item, sequence: bool) -> Result<(Vec<u8>, &'static str), String> {
     let (result, extension) = match (item.media_type, sequence) {
         (MediaType::Music, true) => (library.export_sequence(item), "seq"),
         (_, true) => return Err("only music items have a sequence package".to_string()),
@@ -355,7 +355,7 @@ pub fn native_package(library: &Library<'static>, item: &Item, sequence: bool) -
 
 /// Write the native package of `item` into `dir` (see [`native_package`]) and return the status
 /// line for the result: where it was saved, or what failed and the next step.
-pub fn export_native(library: &Library<'static>, item: &Item, dir: &Path, sequence: bool) -> String {
+pub fn export_native(library: &Library<'_>, item: &Item, dir: &Path, sequence: bool) -> String {
     let (bytes, extension) = match native_package(library, item, sequence) {
         Ok(package) => package,
         Err(error) => return error,

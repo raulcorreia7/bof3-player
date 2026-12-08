@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::discover;
@@ -38,8 +39,8 @@ fn write_line(line: std::fmt::Arguments<'_>) {
     }
 }
 
-/// Open the game data named by the global options, leaking it so players can be `'static`.
-pub fn open_library(global: &Global, naming: &dyn Naming) -> Result<&'static Library<'static>, String> {
+/// Open the game data named by the global options.
+pub fn open_library(global: &Global, naming: &dyn Naming) -> Result<Arc<Library<'static>>, String> {
     let discovery = discover::discover(global.dir.as_deref());
     if global.verbose {
         for c in &discovery.candidates {
@@ -50,7 +51,7 @@ pub fn open_library(global: &Global, naming: &dyn Naming) -> Result<&'static Lib
         return Err(not_found(&discovery));
     }
     let library = discovery.open_with(naming).map_err(|error| format!("cannot open the game data: {}; run `bof3player doctor` to see every probe", error.message()))?;
-    Ok(Box::leak(Box::new(library)))
+    Ok(Arc::new(library))
 }
 
 /// What a failed search looked at and what to do next.
@@ -129,11 +130,6 @@ fn print_rows(global: &Global, catalog: &Catalog, rows: &[&Item], total: usize, 
     }
 }
 
-#[allow(dead_code)]
-pub fn list(global: &Global, filters: &Filters, limit: Option<usize>, naming: &dyn Naming) -> Outcome {
-    list_with(global, filters, limit, naming, false)
-}
-
 pub fn list_with(global: &Global, filters: &Filters, limit: Option<usize>, naming: &dyn Naming, show_all: bool) -> Outcome {
     let library = open_library(global, naming)?;
     let filter = filter_of(filters)?;
@@ -141,11 +137,6 @@ pub fn list_with(global: &Global, filters: &Filters, limit: Option<usize>, namin
     let shown = &hits[..limit.map_or(hits.len(), |l| l.min(hits.len()))];
     print_rows(global, library.catalog(), shown, hits.len(), show_all);
     Ok(ExitCode::SUCCESS)
-}
-
-#[allow(dead_code)]
-pub fn search(global: &Global, query: &str, filters: &Filters, limit: usize, naming: &dyn Naming) -> Outcome {
-    search_with(global, query, filters, limit, naming, false)
 }
 
 pub fn search_with(global: &Global, query: &str, filters: &Filters, limit: usize, naming: &dyn Naming, show_all: bool) -> Outcome {
@@ -159,7 +150,7 @@ pub fn search_with(global: &Global, query: &str, filters: &Filters, limit: usize
 
 pub fn info(global: &Global, query: &str, naming: &dyn Naming) -> Outcome {
     let library = open_library(global, naming)?;
-    let item = resolve(library, query)?;
+    let item = resolve(&library, query)?;
     if global.json {
         let mut val = item_json(item);
         // add duplicates info
@@ -312,8 +303,8 @@ pub fn doctor(global: &Global, naming: &dyn Naming) -> Outcome {
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn start<'a>(global: &Global, library: &'a Library<'static>, item: &Item) -> Result<Player<'a>, String> {
-    library.player_with(item, global.player_options()).map_err(|e| e.to_string())
+pub fn start(global: &Global, library: &Library<'static>, item: &Item) -> Result<Player<'static>, String> {
+    library.player_owned(item, global.player_options()).map_err(|e| e.to_string())
 }
 
 /// A file the player can decode itself, when `query` names one.
@@ -332,8 +323,8 @@ pub fn play(global: &Global, query: &str, loops: Option<u32>, forever: bool, nam
         return wait_deck(&deck);
     }
     let library = open_library(global, naming)?;
-    let item = resolve(library, query)?;
-    let mut player = start(global, library, item)?;
+    let item = resolve(&library, query)?;
+    let mut player = start(global, &library, item)?;
     if forever {
         player.set_loop(Loop::Forever);
     } else if let Some(n) = loops {
@@ -381,7 +372,7 @@ fn parse_format(name: &str, quality: f32) -> Result<ExportFormat, String> {
 pub fn render_matching(global: &Global, query: &str, dir: &Path, naming: &dyn Naming) -> Result<usize, String> {
     let library = open_library(global, naming)?;
     let style = RenderStyle { loops: global.loops, fade: global.fade.unwrap_or(0.0), player: global.player_options(), ..RenderStyle::default() };
-    Ok(render::render(library, query, dir, &playable(), &style, false))
+    Ok(render::render(&library, query, dir, &playable(), &style, false))
 }
 
 fn playable() -> Filter<'static> {
@@ -408,11 +399,11 @@ pub fn render(
         let dir = out_dir.ok_or("render --all needs an output folder: pass --out-dir DIR.")?;
         let mut filter = filter_of(filters)?;
         filter.playable_only = true;
-        let failed = render::render(library, item.unwrap_or(""), &dir, &filter, &style, all);
+        let failed = render::render(&library, item.unwrap_or(""), &dir, &filter, &style, all);
         return Ok(if failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) });
     }
     let query = item.ok_or("render needs an item: pass an id or query, or --all.")?;
-    let hit = resolve(library, query)?;
+    let hit = resolve(&library, query)?;
     let path = match (output, out_dir) {
         (Some(_), Some(_)) => return Err("render takes -o FILE or --out-dir DIR, not both: choose one.".into()),
         (Some(p), None) => p,
@@ -423,13 +414,13 @@ pub fn render(
         eprintln!("player: {} carries no audio - {}", hit.id, hit.detail);
         return Ok(ExitCode::from(2));
     }
-    render::render_item(library, hit, &path, &style)?;
+    render::render_item(&library, hit, &path, &style)?;
     Ok(ExitCode::SUCCESS)
 }
 
 pub fn export(global: &Global, what: &str, query: &str, output: &Path, naming: &dyn Naming) -> Outcome {
     let library = open_library(global, naming)?;
-    let item = resolve(library, query)?;
+    let item = resolve(&library, query)?;
     let bytes = match what {
         "midi" => library.export_midi(item),
         "vag" => library.export_vag(item),
@@ -484,7 +475,7 @@ pub fn verify(global: &Global, filters: &Filters, seconds: f64, limit: Option<us
             tally.empty += 1;
             continue;
         }
-        let verdict = renders_sound(global, library, item, seconds);
+        let verdict = renders_sound(global, &library, item, seconds);
         match verdict {
             Ok(true) => tally.sound += 1,
             Ok(false) => {

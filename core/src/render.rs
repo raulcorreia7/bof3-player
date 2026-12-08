@@ -33,7 +33,7 @@ impl Default for RenderStyle {
 }
 
 /// Render `item` into the file `path`, creating its folder, and report the result on standard error.
-pub fn render_item(library: &'static Library<'static>, item: &Item, path: &Path, style: &RenderStyle) -> Result<(), String> {
+pub fn render_item(library: &Library<'_>, item: &Item, path: &Path, style: &RenderStyle) -> Result<(), String> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
@@ -55,7 +55,7 @@ pub fn render_item(library: &'static Library<'static>, item: &Item, path: &Path,
 /// Render every item that matches `query` and `filter` into `dir`, one file per item named after
 /// its id; returns how many items failed. Unless `with_duplicates`, an item that repeats another
 /// one's audio is skipped and only the canonical copy is written.
-pub fn render(library: &'static Library<'static>, query: &str, dir: &Path, filter: &Filter<'_>, style: &RenderStyle, with_duplicates: bool) -> usize {
+pub fn render(library: &Library<'_>, query: &str, dir: &Path, filter: &Filter<'_>, style: &RenderStyle, with_duplicates: bool) -> usize {
     let catalog = library.catalog();
     let groups = catalog.groups();
     let mut written = BTreeSet::new();

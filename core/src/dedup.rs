@@ -6,14 +6,15 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use emi::{Archive as EmiArchive, TYPE_SEP, TYPE_VAB_BODY, TYPE_VAB_HEADER};
+use psx_formats::sep::Package;
+use psx_formats::vab::Bank;
 use sha2::{Digest, Sha256};
 
 use crate::catalog::{Item, MediaType};
 use crate::error::Result;
-use crate::format::emi::{Emi, EntryType};
-use crate::format::sep::{self, Package};
-use crate::format::vab::Bank;
 use crate::source::Source;
+use crate::{emi_error, emi_find};
 
 #[derive(Debug, Clone)]
 /// A group of duplicate items sharing the same content fingerprint.
@@ -102,60 +103,6 @@ fn hex(bytes: &[u8]) -> String {
     s
 }
 
-fn push_u16_be(out: &mut Vec<u8>, v: u16) {
-    out.extend_from_slice(&v.to_be_bytes());
-}
-fn push_u24_be(out: &mut Vec<u8>, v: u32) {
-    out.extend_from_slice(&[(v >> 16) as u8, (v >> 8) as u8, v as u8]);
-}
-fn push_u32_be(out: &mut Vec<u8>, v: u32) {
-    out.extend_from_slice(&v.to_be_bytes());
-}
-
-fn write_vlq(out: &mut Vec<u8>, mut value: u32) {
-    let mut buffer = [0u8; 5];
-    let mut i = 4;
-    buffer[i] = (value & 0x7f) as u8;
-    while value > 0x7f {
-        value >>= 7;
-        i -= 1;
-        buffer[i] = ((value & 0x7f) | 0x80) as u8;
-    }
-    for b in &buffer[i..=4] {
-        out.push(*b);
-    }
-}
-
-fn encode_events_for(sequence: &sep::Sequence) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut running: u8 = 0;
-    for event in &sequence.events {
-        write_vlq(&mut out, event.delta);
-        if event.status_byte {
-            if event.status != running {
-                out.push(event.status);
-                running = event.status;
-            }
-        } else if event.event_type() == sep::EventType::Meta && running != 0xff {
-            out.push(0xff);
-            running = 0xff;
-        }
-        match event.event_type() {
-            sep::EventType::Program | sep::EventType::ChannelAftertouch => out.push(event.data1),
-            sep::EventType::NoteOn | sep::EventType::NoteOff | sep::EventType::PolyAftertouch | sep::EventType::Control | sep::EventType::PitchBend => {
-                out.push(event.data1);
-                out.push(event.data2);
-            }
-            sep::EventType::Meta => {
-                out.push(event.meta_type);
-                write_vlq(&mut out, event.meta.len() as u32);
-                out.extend_from_slice(&event.meta);
-            }
-        }
-    }
-    out
-}
-
 /// Compute the content-based grouping key for an item.
 pub fn group_key(item: &Item, source: &dyn Source) -> Result<Option<String>> {
     match item.media_type {
@@ -168,8 +115,8 @@ pub fn group_key(item: &Item, source: &dyn Source) -> Result<Option<String>> {
 fn music_key(item: &Item, source: &dyn Source) -> Result<Option<String>> {
     let blob = source.open(&item.path)?;
     let bytes = blob.bytes()?;
-    let emi = Emi::parse(&bytes)?;
-    let seq_bytes = emi.find(EntryType::Seq, 0)?;
+    let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+    let seq_bytes = emi_find(&emi, &bytes, TYPE_SEP, 0)?;
     let sep = Package::parse(seq_bytes)?;
     let Some(selected) = sep.sequences.get(item.index as usize) else { return Ok(None) };
     if !selected.has_notes() {
@@ -179,21 +126,12 @@ fn music_key(item: &Item, source: &dyn Source) -> Result<Option<String>> {
     if used == 0 {
         return Ok(None);
     }
-    let header = emi.find(EntryType::Vh, item.bank as usize)?;
-    let body = emi.find(EntryType::Vb, item.bank as usize)?;
+    let header = emi_find(&emi, &bytes, TYPE_VAB_HEADER, item.bank as usize)?;
+    let body = emi_find(&emi, &bytes, TYPE_VAB_BODY, item.bank as usize)?;
     let bank = Bank::parse(header, body)?;
 
     let mut hasher = Sha256::new();
-    let events = encode_events_for(selected);
-    let mut seq_block = Vec::new();
-    push_u16_be(&mut seq_block, selected.seq_id);
-    push_u16_be(&mut seq_block, selected.resolution);
-    push_u24_be(&mut seq_block, selected.tempo_us);
-    seq_block.push(selected.time_num);
-    seq_block.push(selected.time_den);
-    push_u32_be(&mut seq_block, events.len() as u32);
-    seq_block.extend_from_slice(&events);
-    hasher.update(&seq_block);
+    hasher.update(selected.encode());
 
     let mut used_programs = Vec::new();
     for i in 0..128 {
@@ -242,9 +180,9 @@ fn sample_key(item: &Item, source: &dyn Source) -> Result<Option<String>> {
     }
     let blob = source.open(&item.path)?;
     let bytes = blob.bytes()?;
-    let emi = Emi::parse(&bytes)?;
-    let body = emi.find(EntryType::Vb, item.bank as usize)?;
-    let header = emi.find(EntryType::Vh, item.bank as usize)?;
+    let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+    let body = emi_find(&emi, &bytes, TYPE_VAB_BODY, item.bank as usize)?;
+    let header = emi_find(&emi, &bytes, TYPE_VAB_HEADER, item.bank as usize)?;
     let bank = Bank::parse(header, body)?;
     let mut hasher = Sha256::new();
     if let Ok(vag_bytes) = bank.vag_bytes(body, item.sub_index) {

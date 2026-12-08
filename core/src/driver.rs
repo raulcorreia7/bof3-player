@@ -12,13 +12,15 @@ use alloc::vec::Vec;
 
 use crate::clock;
 use crate::error::{Error, Result};
-use crate::format::VAB_SAMPLE_RATE;
-use crate::format::emi::{Emi, EntryType};
-use crate::format::sep::{EventType, Package as Sep, Sequence};
-use crate::format::vab::{Bank as Vab, Tone, Vag};
+use emi::{Archive as EmiArchive, TYPE_SEP, TYPE_VAB_BODY, TYPE_VAB_HEADER};
+use psx_formats::VAB_SAMPLE_RATE;
+use psx_formats::sep::{self, EventType, Package as Sep, Sequence};
+use psx_formats::vab::{Bank as Vab, Tone, Vag};
+
 use crate::player::Loop;
 use crate::spu::{self, ADDRESS_UNIT, PITCH_MAX, PITCH_ONE, PITCH_TABLE, REVERB_AREA_START, ReverbModel, Spu, VOICE_COUNT, VoiceSetup};
 use crate::spu::{PRESET_ROOM, REVERB_PRESETS};
+use crate::{emi_error, emi_find};
 
 /// Stereo output.
 pub(crate) const CHANNELS: u32 = 2;
@@ -169,9 +171,9 @@ pub(crate) struct Bank {
 
 impl Bank {
     /// Bank number `bank` (0-based type-6 entry) of an archive.
-    pub(crate) fn from_emi(emi: &Emi<'_>, bank: usize) -> Result<Self> {
-        let header = emi.find(EntryType::Vh, bank)?;
-        let body = emi.find(EntryType::Vb, bank)?;
+    pub(crate) fn from_emi(emi: &EmiArchive, bytes: &[u8], bank: usize) -> Result<Self> {
+        let header = emi_find(emi, bytes, TYPE_VAB_HEADER, bank)?;
+        let body = emi_find(emi, bytes, TYPE_VAB_BODY, bank)?;
         Self::from_parts(header, body)
     }
 
@@ -261,7 +263,7 @@ fn build_timeline(sequence: &Sequence) -> Timeline {
     let resolution = clock::effective_resolution(sequence);
     let mut step = clock::driver_tick_step(sequence.tempo_us, resolution);
     let mut units = 0i64;
-    let mut channels = [ChannelState::default(); crate::format::sep::CHANNELS];
+    let mut channels = [ChannelState::default(); sep::CHANNELS];
     let mut events: Vec<NoteEvent> = Vec::new();
     let mut window = LoopWindow::NONE;
     let mut end_frame = 0;
@@ -355,10 +357,10 @@ pub(crate) struct MusicEngine {
 impl MusicEngine {
     /// Prepare sequence `sequence` (index into the SEP file) of an archive.
     pub(crate) fn new(archive: &[u8], sequence: u32, model: ReverbModel) -> Result<Self> {
-        let emi = Emi::parse(archive)?;
-        let header = emi.find(EntryType::Vh, 0)?;
-        let body = emi.find(EntryType::Vb, 0)?;
-        let seq_bytes = emi.find(EntryType::Seq, 0)?;
+        let emi = EmiArchive::parse(archive).map_err(emi_error)?;
+        let header = emi_find(&emi, archive, TYPE_VAB_HEADER, 0)?;
+        let body = emi_find(&emi, archive, TYPE_VAB_BODY, 0)?;
+        let seq_bytes = emi_find(&emi, archive, TYPE_SEP, 0)?;
         let sep = Sep::parse(seq_bytes)?;
         let selected = sep.sequences.get(sequence as usize).ok_or_else(|| Error::invalid(format!("sequence {sequence} is out of range for this archive")))?;
         let bank = Bank::from_parts(header, body)?;
@@ -368,7 +370,7 @@ impl MusicEngine {
         let used = selected.programs_used();
         let available = bank.tones.iter().fold(0u128, |m, t| m | 1u128 << (t.program & 0x7F));
         if used & available == 0 {
-            return Err(Error::format(format!("sequence {sequence} asks for program {}, which this bank has no tone for", crate::format::sep::lowest_program(used))));
+            return Err(Error::format(format!("sequence {sequence} asks for program {}, which this bank has no tone for", sep::lowest_program(used))));
         }
         let timeline = build_timeline(selected);
         let mut engine = Self {
@@ -668,8 +670,8 @@ pub(crate) struct SampleEngine {
 
 impl SampleEngine {
     pub(crate) fn new(archive: &[u8], bank: usize, vag_index: u32, model: ReverbModel) -> Result<Self> {
-        let emi = Emi::parse(archive)?;
-        let bank = Bank::from_emi(&emi, bank)?;
+        let emi = EmiArchive::parse(archive).map_err(emi_error)?;
+        let bank = Bank::from_emi(&emi, archive, bank)?;
         let vag = *bank.vags.get(vag_index as usize).filter(|_| vag_index != 0).ok_or_else(|| Error::invalid(format!("VAG {vag_index} is out of range for this bank")))?;
         if vag.is_empty() {
             return Err(Error::format("VAG is empty"));

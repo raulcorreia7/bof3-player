@@ -84,23 +84,24 @@ impl Block {
 
     /// The block at `at` in `bytes`, and the offset after it.
     fn read(bytes: &[u8], at: usize) -> Result<(Self, usize)> {
-        let header = bytes.get(at..at + 12).ok_or_else(|| Error::Tim("the block runs past the file".into()))?;
+        let header_end = at.checked_add(12).ok_or_else(|| Error::Tim("the block runs past the file".into()))?;
+        let header = bytes.get(at..header_end).ok_or_else(|| Error::Tim("the block runs past the file".into()))?;
         let length = u32::from_le_bytes(header[0..4].try_into().unwrap()) as usize;
         if length < 12 || !length.is_multiple_of(2) {
             return Err(Error::Tim(format!("a block of {length} bytes is not a whole number of words")));
         }
-        let data = bytes.get(at + 12..at + length).ok_or_else(|| Error::Tim("the block runs past the file".into()))?;
-        let words = data.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
-        Ok((
-            Self {
-                x: u16::from_le_bytes(header[4..6].try_into().unwrap()),
-                y: u16::from_le_bytes(header[6..8].try_into().unwrap()),
-                width: u16::from_le_bytes(header[8..10].try_into().unwrap()),
-                height: u16::from_le_bytes(header[10..12].try_into().unwrap()),
-                words,
-            },
-            at + length,
-        ))
+        let end = at.checked_add(length).ok_or_else(|| Error::Tim("the block length overflows".into()))?;
+        let data = bytes.get(header_end..end).ok_or_else(|| Error::Tim("the block runs past the file".into()))?;
+        let x = u16::from_le_bytes(header[4..6].try_into().unwrap());
+        let y = u16::from_le_bytes(header[6..8].try_into().unwrap());
+        let width = u16::from_le_bytes(header[8..10].try_into().unwrap());
+        let height = u16::from_le_bytes(header[10..12].try_into().unwrap());
+        let expected = usize::from(width).checked_mul(usize::from(height)).ok_or_else(|| Error::Tim("the block dimensions overflow".into()))?;
+        let words: Vec<u16> = data.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+        if words.len() != expected {
+            return Err(Error::Tim(format!("block has {} words, expected {width}x{height} ({expected})", words.len())));
+        }
+        Ok((Self { x, y, width, height, words }, end))
     }
 }
 

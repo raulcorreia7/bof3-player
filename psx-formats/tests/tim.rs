@@ -39,3 +39,26 @@ fn a_tim_reads_back_what_it_writes() {
     )
     .unwrap();
 }
+
+#[test]
+fn truncated_or_mismatched_tim_blocks_are_rejected() {
+    // Length field that would overflow 32-bit `at + length` (u32::MAX - 1, even).
+    let mut overflow = Vec::new();
+    overflow.extend_from_slice(&0x10u32.to_le_bytes());
+    overflow.extend_from_slice(&0u32.to_le_bytes());
+    overflow.extend_from_slice(&(u32::MAX - 1).to_le_bytes());
+    overflow.extend_from_slice(&[0u8; 8]);
+    assert!(File::read(&overflow).is_err(), "overflowing block length must fail");
+
+    // Block whose payload has fewer words than width * height.
+    let mut mismatch = Vec::new();
+    mismatch.extend_from_slice(&0x10u32.to_le_bytes());
+    mismatch.extend_from_slice(&2u32.to_le_bytes());
+    mismatch.extend_from_slice(&16u32.to_le_bytes()); // 12-byte header + 2 words
+    mismatch.extend_from_slice(&0u16.to_le_bytes());
+    mismatch.extend_from_slice(&0u16.to_le_bytes());
+    mismatch.extend_from_slice(&4u16.to_le_bytes()); // 4x4 = 16 words expected
+    mismatch.extend_from_slice(&4u16.to_le_bytes());
+    mismatch.extend_from_slice(&[0u8; 4]);
+    assert!(File::read(&mismatch).is_err(), "dimension/word-count mismatch must fail");
+}

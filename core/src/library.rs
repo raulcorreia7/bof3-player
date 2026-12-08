@@ -6,14 +6,17 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use emi::{Archive as EmiArchive, TYPE_SEP, TYPE_VAB_BODY, TYPE_VAB_HEADER};
+use psx_formats::sep::Package;
+use psx_formats::vab::Bank as VabBank;
+
 use crate::catalog::{Catalog, Item, MediaType, Naming, NoNaming};
 use crate::driver::{MusicEngine, SampleEngine};
 use crate::error::{Error, Result};
-use crate::format::emi::{Emi, EntryType};
-use crate::format::sep::Package;
 use crate::player::{Player, XaStream};
 use crate::source::Source;
 use crate::spu::ReverbModel;
+use crate::{emi_error, emi_find};
 
 /// Per-player settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -96,6 +99,36 @@ impl<'a> Library<'a> {
         }
     }
 
+    /// Create an owned `'static` player with explicit [`PlayerOptions`].
+    pub fn player_owned(&self, item: &Item, options: PlayerOptions) -> Result<Player<'static>> {
+        if !item.playable {
+            return Err(Error::State(format!("{} carries no audio - {}", item.id, item.detail)));
+        }
+        match item.media_type {
+            MediaType::Music => {
+                let blob = self.source.open(&item.path)?;
+                let engine = MusicEngine::new(&blob.bytes()?, item.index, options.reverb)?;
+                Ok(Player::new(engine))
+            }
+            MediaType::Sample => {
+                let blob = self.source.open(&item.path)?;
+                let engine = SampleEngine::new(&blob.bytes()?, item.bank as usize, item.sub_index, options.reverb)?;
+                Ok(Player::new(engine))
+            }
+            MediaType::Bank => Err(Error::Unsupported(String::from("bank audition is not available; play its samples or music"))),
+            MediaType::Xa => {
+                let blob = self.source.open_owned(&item.path)?;
+                let stream = XaStream { channel: item.index as u8, first_sector: item.sub_index, sector_count: item.sectors, duration: item.duration.unwrap_or(0.0) };
+                Ok(Player::xa(blob, stream)?)
+            }
+            MediaType::Cdda => {
+                let blob = self.source.open_owned(&item.path)?;
+                let raw = item.path.to_ascii_lowercase().ends_with(".raw");
+                Ok(Player::cdda(blob, raw)?)
+            }
+        }
+    }
+
     /// A music item's sequence as a Standard MIDI File.
     pub fn export_midi(&self, item: &Item) -> Result<Vec<u8>> {
         if item.media_type != MediaType::Music {
@@ -103,8 +136,8 @@ impl<'a> Library<'a> {
         }
         let blob = self.source.open(&item.path)?;
         let bytes = blob.bytes()?;
-        let emi = Emi::parse(&bytes)?;
-        Ok(Package::parse(emi.find(EntryType::Seq, 0)?)?.to_midi(item.index as usize)?)
+        let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+        Ok(Package::parse(emi_find(&emi, &bytes, TYPE_SEP, 0)?)?.to_midi(item.index as usize)?)
     }
 
     /// The raw ADPCM blocks of a sample item (the body of a `.VAG` without its header).
@@ -114,9 +147,9 @@ impl<'a> Library<'a> {
         }
         let blob = self.source.open(&item.path)?;
         let bytes = blob.bytes()?;
-        let emi = Emi::parse(&bytes)?;
-        let body = emi.find(EntryType::Vb, item.bank as usize)?;
-        let vab = crate::format::vab::Bank::parse(emi.find(EntryType::Vh, item.bank as usize)?, body)?;
+        let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+        let body = emi_find(&emi, &bytes, TYPE_VAB_BODY, item.bank as usize)?;
+        let vab = VabBank::parse(emi_find(&emi, &bytes, TYPE_VAB_HEADER, item.bank as usize)?, body)?;
         Ok(vab.vag_bytes(body, item.sub_index)?.to_vec())
     }
 
@@ -128,8 +161,8 @@ impl<'a> Library<'a> {
         }
         let blob = self.source.open(&item.path)?;
         let bytes = blob.bytes()?;
-        let emi = Emi::parse(&bytes)?;
-        Ok(emi.find(EntryType::Seq, 0)?.to_vec())
+        let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+        Ok(emi_find(&emi, &bytes, TYPE_SEP, 0)?.to_vec())
     }
 
     /// The whole sound bank of a bank item: the `.vh` header followed by the
@@ -140,9 +173,9 @@ impl<'a> Library<'a> {
         }
         let blob = self.source.open(&item.path)?;
         let bytes = blob.bytes()?;
-        let emi = Emi::parse(&bytes)?;
-        let mut bank = emi.find(EntryType::Vh, item.bank as usize)?.to_vec();
-        bank.extend_from_slice(emi.find(EntryType::Vb, item.bank as usize)?);
+        let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
+        let mut bank = emi_find(&emi, &bytes, TYPE_VAB_HEADER, item.bank as usize)?.to_vec();
+        bank.extend_from_slice(emi_find(&emi, &bytes, TYPE_VAB_BODY, item.bank as usize)?);
         Ok(bank)
     }
 }

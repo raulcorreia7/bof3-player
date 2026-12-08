@@ -8,7 +8,7 @@ pub use psx_audio::player::{Engine, Loop, Player, XaStream};
 
 use crate::driver::{self, MusicEngine, SampleEngine};
 use crate::error::Result;
-use crate::format::VAB_SAMPLE_RATE;
+use psx_formats::VAB_SAMPLE_RATE;
 
 impl Engine for MusicEngine {
     fn render(&mut self, out: &mut [i16]) -> Result<usize> {
