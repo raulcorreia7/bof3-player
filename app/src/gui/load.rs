@@ -2,6 +2,7 @@
 //! Opening game data off the UI thread.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use crate::discover;
@@ -9,8 +10,8 @@ use bof3player::{Library, discover::SourceType};
 
 /// Game data that opened.
 pub struct Loaded {
-    /// The catalog and its source. Leaked: players borrow it for `'static`.
-    pub library: &'static Library<'static>,
+    /// The catalog and its source.
+    pub library: Arc<Library<'static>>,
     /// Whether the data is a disc image or a folder.
     pub media_type: SourceType,
     /// The disc image or folder that was opened.
@@ -66,7 +67,7 @@ fn open(hint: Option<&Path>, names: Option<&Path>) -> Result<Loaded, Failed> {
         notice = Some(format!("{failure}. Titles are not shown."));
     }
     match discovery.open_with(&titles) {
-        Ok(library) => Ok(Loaded { library: Box::leak(Box::new(library)), media_type, path, notice }),
+        Ok(library) => Ok(Loaded { library: Arc::new(library), media_type, path, notice }),
         Err(error) => Err(Failed { message: format!("Cannot read {}: {}.", path.display(), error.message()), probes }),
     }
 }

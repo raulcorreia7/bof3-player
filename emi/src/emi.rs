@@ -124,6 +124,16 @@ impl Archive {
         container.get(start..start + entry.size as usize).ok_or(Error::InvalidArchive("entry extends beyond end of file"))
     }
 
+    /// Payloads of every entry of `file_type`, in table order.
+    pub fn payloads_of<'a, 'b>(&'a self, container: &'b [u8], file_type: u16) -> impl Iterator<Item = &'b [u8]> + use<'a, 'b> {
+        self.entries.iter().enumerate().filter(move |(_, entry)| entry.file_type == file_type).filter_map(move |(index, _)| self.payload(container, index).ok())
+    }
+
+    /// The `occurrence`-th (0-based) payload of `file_type`, if present.
+    pub fn find_payload<'a>(&self, container: &'a [u8], file_type: u16, occurrence: usize) -> Option<&'a [u8]> {
+        self.payloads_of(container, file_type).nth(occurrence)
+    }
+
     fn entry(&self, index: usize) -> Result<&Entry> {
         self.entries.get(index).ok_or(Error::EntryOutOfRange { index, count: self.entries.len() })
     }

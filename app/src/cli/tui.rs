@@ -3,15 +3,14 @@
 //! selected item's details on the right, and a now-playing panel with position,
 //! loop window, level meters and a spectrum.
 
-use std::collections::{BTreeMap, HashSet};
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::browser::{Browser, ExportController, HELP, PAGE, Row, SEEK_STEP, VOLUME_STEP, is_animating, tick_meters};
 use crate::theme;
 use bof3player::Library;
-use bof3player::catalog::{Filter, Item, MediaType};
+use bof3player::catalog::{Item, MediaType};
 use bof3player::player::Loop;
 use ratatui::Frame;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -25,7 +24,7 @@ use crate::cli::audio::Deck;
 use crate::cli::commands::{clock, music_length, open_library};
 use crate::spectrum::Spectrum;
 use bof3player::catalog::Naming;
-use bof3player::save::{ExportFormat, ExportOptions, Format, OggQuality, Save, Step, absolute, export_failed, saved_message};
+use bof3player::save::{ExportFormat, OggQuality, absolute};
 
 /// Frame interval of the extract browser's loop.
 pub const TICK: Duration = Duration::from_millis(50);
@@ -33,77 +32,32 @@ pub const TICK: Duration = Duration::from_millis(50);
 const FRAME: Duration = Duration::from_millis(16);
 /// Redraw interval of the library browser when nothing moves.
 const IDLE_FRAME: Duration = Duration::from_millis(250);
-/// Seconds a seek key moves.
-pub const SEEK_STEP: f64 = 5.0;
-/// Volume change per key press.
-pub const VOLUME_STEP: f32 = 0.05;
-/// Most search hits shown.
-const MAX_HITS: usize = 5000;
 /// Levels fall this much per tick.
 pub const METER_FALL: f32 = 0.06;
 /// Levels fall this much per second, the rate `METER_FALL` gives at `TICK`.
 const METER_FALL_PER_SECOND: f32 = METER_FALL / TICK.as_secs_f32();
 
-/// The open export menu: the item, its supported formats, their target files
-/// and how many times a looping track plays.
-struct ExportMenu {
-    item: usize,
-    selected: usize,
-    rows: Vec<(Format, PathBuf)>,
-    loops: Option<u32>,
-    quality: OggQuality,
-}
-
 pub const ACCENT: Color = Color::Cyan;
 pub const DIM: Color = Color::DarkGray;
 
-#[derive(Clone, PartialEq, Eq)]
-enum Row {
-    MediaType(MediaType),
-    Family(MediaType, String),
-    Item(usize, usize),
-}
-
-#[derive(Default)]
-struct Family {
-    items: Vec<usize>,
-    playable: usize,
-}
-
 struct App {
-    library: &'static Library<'static>,
+    browser: Browser,
     global: Global,
     /// Set by `E`; the run loop then shows the folder picker.
     choose_folder: bool,
     deck: Deck,
-    groups: BTreeMap<MediaType, BTreeMap<String, Family>>,
-    expanded: HashSet<String>,
-    rows: Vec<Row>,
     state: ListState,
-    query: String,
     typing: bool,
-    playable_only: bool,
-    playable: usize,
     current: Option<usize>,
     looping: bool,
     continuous: bool,
     message: String,
     help: bool,
-    export: Option<ExportMenu>,
-    save: Option<Save>,
+    export: ExportController,
     meters: (f32, f32),
     spectrum: Spectrum,
     last_tick: Instant,
     quit: bool,
-    show_all_dupes: bool,
-}
-
-fn media_type_key(media_type: MediaType) -> String {
-    media_type.name().to_string()
-}
-
-fn family_key(media_type: MediaType, family: &str) -> String {
-    format!("{}/{family}", media_type.name())
 }
 
 /// The heading of a type with its glyph.
@@ -119,216 +73,80 @@ fn label(media_type: MediaType) -> String {
 }
 
 impl App {
-    fn new(library: &'static Library<'static>, global: &Global) -> Self {
-        let mut groups: BTreeMap<MediaType, BTreeMap<String, Family>> = BTreeMap::new();
-        for (index, item) in library.catalog().items().iter().enumerate() {
-            let family = groups.entry(item.media_type).or_default().entry(item.family.clone()).or_default();
-            family.items.push(index);
-            if item.playable {
-                family.playable += 1;
-            }
-        }
-        let mut expanded = HashSet::new();
-        if let Some(families) = groups.get(&MediaType::Music) {
-            expanded.insert(media_type_key(MediaType::Music));
-            for family in families.keys() {
-                expanded.insert(family_key(MediaType::Music, family));
-            }
-        }
-        let mut app = Self {
-            library,
+    fn new(library: Arc<Library<'static>>, global: &Global) -> Self {
+        let browser = Browser::new(library, false);
+        let mut state = ListState::default();
+        state.select(browser.selected_opt());
+        Self {
+            browser,
             global: global.clone(),
             choose_folder: false,
             deck: Deck::new(global.mute),
-            groups,
-            expanded,
-            rows: Vec::new(),
-            state: ListState::default(),
-            query: String::new(),
+            state,
             typing: false,
-            playable_only: true,
-            playable: library.catalog().playable_count(),
             current: None,
             looping: true,
             continuous: true,
             message: String::new(),
             help: false,
-            export: None,
-            save: None,
+            export: ExportController::default(),
             meters: (0.0, 0.0),
             spectrum: Spectrum::new(0),
             last_tick: Instant::now(),
             quit: false,
-            show_all_dupes: false,
-        };
-        app.rebuild();
-        let first = app.rows.iter().position(|row| matches!(row, Row::Item(..))).unwrap_or(0);
-        app.state.select(if app.rows.is_empty() { None } else { Some(first) });
-        app
-    }
-
-    fn item(&self, index: usize) -> &'static Item {
-        &self.library.catalog().items()[index]
-    }
-
-    fn selected_row(&self) -> Option<&Row> {
-        self.state.selected().and_then(|i| self.rows.get(i))
-    }
-
-    fn selected_item(&self) -> Option<usize> {
-        match self.selected_row() {
-            Some(Row::Item(index, _)) => Some(*index),
-            _ => None,
         }
     }
 
-    fn visible(&self, item: &Item) -> bool {
-        !self.playable_only || item.playable
+    fn item(&self, index: usize) -> &Item {
+        self.browser.item(index)
+    }
+
+    fn sync_selection(&mut self) {
+        self.state.select(self.browser.selected_opt());
     }
 
     fn rebuild(&mut self) {
-        let keep = self.selected_row().cloned();
-        self.rows.clear();
-        let catalog = self.library.catalog();
-        let groups = catalog.groups();
-        let mut seen_canon = std::collections::BTreeSet::new();
-        if !self.query.is_empty() {
-            let filter = Filter { playable_only: self.playable_only, ..Filter::default() };
-            for hit in catalog.search(&self.query, &filter).into_iter().take(MAX_HITS) {
-                if let Some(index) = catalog.index_of(&hit.id) {
-                    if !self.show_all_dupes && groups.is_repeat(&hit.id, &mut seen_canon) {
-                        continue;
-                    }
-                    self.rows.push(Row::Item(index, 0));
-                }
-            }
-        } else {
-            for media_type in MediaType::LIST {
-                let Some(families) = self.groups.get(&media_type) else { continue };
-                self.rows.push(Row::MediaType(media_type));
-                if !self.expanded.contains(&media_type_key(media_type)) {
-                    continue;
-                }
-                for (family, group) in families {
-                    self.rows.push(Row::Family(media_type, family.clone()));
-                    if !self.expanded.contains(&family_key(media_type, family)) {
-                        continue;
-                    }
-                    for &index in &group.items {
-                        let item = self.item(index);
-                        if !self.visible(item) {
-                            continue;
-                        }
-                        if !self.show_all_dupes && groups.is_repeat(&item.id, &mut seen_canon) {
-                            continue;
-                        }
-                        match item.id.split_once('@') {
-                            None => self.rows.push(Row::Item(index, 0)),
-                            Some((parent, _)) if self.expanded.contains(parent) => self.rows.push(Row::Item(index, 1)),
-                            Some(_) => {}
-                        }
-                    }
-                }
-            }
-        }
-        let at = keep.and_then(|k| self.rows.iter().position(|r| *r == k)).unwrap_or(0);
-        self.state.select(if self.rows.is_empty() { None } else { Some(at.min(self.rows.len() - 1)) });
+        self.browser.rebuild();
+        self.sync_selection();
     }
 
     fn move_by(&mut self, delta: isize) {
-        if self.rows.is_empty() {
-            return;
-        }
-        let at = self.state.selected().unwrap_or(0) as isize;
-        self.state.select(Some((at + delta).clamp(0, self.rows.len() as isize - 1) as usize));
+        self.browser.move_by(delta);
+        self.sync_selection();
     }
 
     fn toggle(&mut self, open: Option<bool>) {
-        let key = match self.selected_row() {
-            Some(Row::MediaType(k)) => media_type_key(*k),
-            Some(Row::Family(k, f)) => family_key(*k, f),
-            Some(Row::Item(i, 0)) if self.item(*i).media_type == MediaType::Xa && !self.item(*i).id.contains('@') => self.item(*i).id.clone(),
-            _ => return,
-        };
-        let now = self.expanded.contains(&key);
-        match open {
-            Some(true) if now => return,
-            Some(false) if !now => return,
-            _ => {}
-        }
-        if now {
-            self.expanded.remove(&key);
-        } else {
-            self.expanded.insert(key);
-        }
-        self.rebuild();
+        self.browser.toggle(open);
+        self.sync_selection();
     }
 
     fn collapse_or_parent(&mut self) {
-        let at = self.state.selected().unwrap_or(0);
-        let is_open = match self.selected_row() {
-            Some(Row::MediaType(k)) => self.expanded.contains(&media_type_key(*k)),
-            Some(Row::Family(k, f)) => self.expanded.contains(&family_key(*k, f)),
-            Some(Row::Item(i, 0)) => self.expanded.contains(&self.item(*i).id),
-            _ => false,
-        };
-        if is_open {
-            self.toggle(Some(false));
-            return;
-        }
-        if self.query.is_empty()
-            && let Some(parent) = (0..at).rev().find(|&j| matches!(self.rows[j], Row::MediaType(_) | Row::Family(..)) && j < at)
-        {
-            let want_family = matches!(self.rows[at], Row::Item(..));
-            let target = (0..at).rev().find(|&j| if want_family { matches!(self.rows[j], Row::Family(..)) } else { matches!(self.rows[j], Row::MediaType(_)) });
-            self.state.select(Some(target.unwrap_or(parent)));
-        }
+        self.browser.collapse_or_parent();
+        self.sync_selection();
     }
 
     fn play_index(&mut self, index: usize) {
-        let item = self.item(index);
-        if !item.playable {
-            self.message = format!("{} carries no audio: {}", item.id, item.detail);
-            return;
-        }
-        match self.library.player_with(item, self.global.player_options()) {
-            Ok(mut player) => {
-                if self.looping {
-                    player.set_loop(Loop::Forever);
-                }
-                self.deck.load(player);
+        match self.browser.play(index, self.global.player_options(), self.looping, &self.deck) {
+            Ok(()) => {
                 self.current = Some(index);
-                self.message = format!("playing {}", item.id);
+                self.message = format!("playing {}", self.item(index).id);
             }
-            Err(e) => self.message = format!("{}: {e}", item.id),
+            Err(error) => self.message = error,
         }
     }
 
     fn activate(&mut self) {
-        match self.selected_row().cloned() {
-            Some(Row::Item(index, _)) => self.play_index(index),
+        match self.browser.selected_row().cloned() {
+            Some(Row::Item { index, .. }) => self.play_index(index),
             Some(_) => self.toggle(None),
             None => {}
         }
     }
 
     fn step_item(&mut self, forward: bool) {
-        let n = self.rows.len() as isize;
-        let from = self.current.and_then(|c| self.rows.iter().position(|r| matches!(r, Row::Item(i, _) if *i == c))).or(self.state.selected());
-        let Some(mut at) = from.map(|a| a as isize) else { return };
-        let dir = if forward { 1 } else { -1 };
-        loop {
-            at += dir;
-            if at < 0 || at >= n {
-                return;
-            }
-            if let Row::Item(index, _) = self.rows[at as usize]
-                && self.item(index).playable
-            {
-                self.state.select(Some(at as usize));
-                self.play_index(index);
-                return;
-            }
+        if let Some(index) = self.browser.step_playable(self.current, forward) {
+            self.sync_selection();
+            self.play_index(index);
         }
     }
 
@@ -340,74 +158,33 @@ impl App {
     }
 
     fn start_save(&mut self, format: ExportFormat, loops: Option<u32>, quality: OggQuality) {
-        if self.save.is_some() {
-            self.message = "an export is running".to_string();
-            return;
-        }
-        let Some(index) = self.selected_item() else { return };
-        let item = self.item(index);
+        let Some(index) = self.browser.selected_item() else { return };
         let directory = self.global.exports();
         let fade = self.global.fade.unwrap_or(10.0);
-        let export = ExportOptions { loops, fade, format, quality: quality.quality(), seconds: None };
-        match Save::start(self.library, item, self.global.player_options(), &directory, export) {
-            Ok(save) => {
-                self.message = format!("saving {}", item.id);
-                self.save = Some(save);
-            }
-            Err(error) => self.message = format!("Could not save: {error}. Choose another item or folder."),
-        }
+        self.message = self.export.start_save(self.browser.library(), self.browser.item(index), self.global.player_options(), &directory, fade, format, loops, quality);
     }
 
     fn export_native(&mut self, sequence: bool) {
-        let Some(index) = self.selected_item() else { return };
-        let item = self.item(index);
-        self.message = bof3player::save::export_native(self.library, item, &self.global.exports(), sequence);
+        let Some(index) = self.browser.selected_item() else { return };
+        self.message = self.export.export_native(self.browser.library(), self.browser.item(index), &self.global.exports(), sequence);
     }
 
     fn open_export(&mut self) {
-        if self.save.is_some() {
-            self.message = "an export is running".to_string();
-            return;
-        }
-        let Some(index) = self.selected_item() else {
+        let Some(index) = self.browser.selected_item() else {
             self.message = "select an item to export".to_string();
             return;
         };
-        let item = self.item(index);
         let directory = self.global.exports();
-        let rows = Format::for_media_type(item.media_type).iter().map(|&format| (format, bof3player::save::export_path(&directory, item, format.extension()))).collect();
-        self.export = Some(ExportMenu { item: index, selected: 0, rows, loops: self.global.loops, quality: OggQuality::Normal });
-        self.help = false;
-    }
-
-    fn move_export(&mut self, delta: isize) {
-        if let Some(menu) = &mut self.export {
-            let last = menu.rows.len().saturating_sub(1) as isize;
-            menu.selected = (menu.selected as isize + delta).clamp(0, last) as usize;
-        }
-    }
-
-    fn change_quality(&mut self, delta: i32) {
-        if let Some(menu) = &mut self.export {
-            menu.quality = menu.quality.next(delta);
-        }
-    }
-
-    fn change_loops(&mut self, delta: i32) {
-        if let Some(menu) = &mut self.export {
-            let current = menu.loops.unwrap_or(1);
-            menu.loops = Some((current as i32 + delta).clamp(1, 99) as u32);
+        match self.export.open(index, self.browser.item(index), &directory, self.global.loops) {
+            Ok(()) => self.help = false,
+            Err(error) => self.message = error,
         }
     }
 
     fn choose_export(&mut self) {
-        let Some(menu) = self.export.take() else { return };
-        let (format, _) = menu.rows[menu.selected];
-        if let Some(export) = format.export_format() {
-            self.start_save(export, menu.loops, menu.quality);
-            return;
-        }
-        self.export_native(format == Format::Sequence);
+        let directory = self.global.exports();
+        let fade = self.global.fade.unwrap_or(10.0);
+        self.message = self.export.choose(self.browser.library(), self.global.player_options(), &directory, fade);
     }
 
     fn on_key(&mut self, key: KeyEvent) {
@@ -417,17 +194,17 @@ impl App {
         if self.typing {
             match key.code {
                 KeyCode::Esc => {
-                    self.query.clear();
+                    self.browser.query.clear();
                     self.typing = false;
                     self.rebuild();
                 }
                 KeyCode::Enter => self.typing = false,
                 KeyCode::Backspace => {
-                    self.query.pop();
+                    self.browser.query.pop();
                     self.rebuild();
                 }
                 KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    self.query.push(c);
+                    self.browser.query.push(c);
                     self.rebuild();
                 }
                 _ => {}
@@ -438,33 +215,35 @@ impl App {
             self.help = false;
             return;
         }
-        if self.export.is_some() {
+        if self.export.menu().is_some() {
             match key.code {
-                KeyCode::Esc | KeyCode::Char('q') => {
-                    self.export = None;
-                    self.message = "export cancelled".to_string();
-                }
+                KeyCode::Esc | KeyCode::Char('q') => self.message = self.export.cancel_menu(),
                 KeyCode::Enter => self.choose_export(),
-                KeyCode::Char('j') | KeyCode::Down => self.move_export(1),
-                KeyCode::Char('k') | KeyCode::Up => self.move_export(-1),
-                KeyCode::Char(']') => self.change_loops(1),
-                KeyCode::Char('[') => self.change_loops(-1),
-                KeyCode::Char('+') | KeyCode::Char('=') => self.change_quality(1),
-                KeyCode::Char('-') => self.change_quality(-1),
+                KeyCode::Char('j') | KeyCode::Down => self.export.move_by(1),
+                KeyCode::Char('k') | KeyCode::Up => self.export.move_by(-1),
+                KeyCode::Char(']') => self.export.change_loops(1),
+                KeyCode::Char('[') => self.export.change_loops(-1),
+                KeyCode::Char('+') | KeyCode::Char('=') => self.export.change_quality(1),
+                KeyCode::Char('-') => self.export.change_quality(-1),
                 _ => {}
             }
             return;
         }
-        let page = 15;
         match key.code {
             KeyCode::Char('q') => self.quit = true,
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
             KeyCode::Char('j') | KeyCode::Down => self.move_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_by(-1),
-            KeyCode::PageDown | KeyCode::Char('d') => self.move_by(page),
-            KeyCode::PageUp | KeyCode::Char('u') => self.move_by(-page),
-            KeyCode::Char('g') | KeyCode::Home => self.state.select(Some(0)),
-            KeyCode::Char('G') | KeyCode::End => self.state.select(self.rows.len().checked_sub(1)),
+            KeyCode::PageDown | KeyCode::Char('d') => self.move_by(PAGE),
+            KeyCode::PageUp | KeyCode::Char('u') => self.move_by(-PAGE),
+            KeyCode::Char('g') | KeyCode::Home => {
+                self.browser.select(0);
+                self.sync_selection();
+            }
+            KeyCode::Char('G') | KeyCode::End => {
+                self.browser.select(usize::MAX);
+                self.sync_selection();
+            }
             KeyCode::Char('l') | KeyCode::Right => self.toggle(Some(true)),
             KeyCode::Char('h') | KeyCode::Left => self.collapse_or_parent(),
             KeyCode::Enter => self.activate(),
@@ -472,7 +251,7 @@ impl App {
                 if self.deck.is_loaded() {
                     let paused = self.deck.paused();
                     self.deck.set_paused(!paused);
-                } else if let Some(i) = self.selected_item() {
+                } else if let Some(i) = self.browser.selected_item() {
                     self.play_index(i);
                 }
             }
@@ -504,21 +283,21 @@ impl App {
             KeyCode::Char('n') | KeyCode::Char('>') => self.step_item(true),
             KeyCode::Char('N') | KeyCode::Char('<') | KeyCode::Char('b') => self.step_item(false),
             KeyCode::Char('a') => {
-                self.playable_only = !self.playable_only;
+                self.browser.playable_only = !self.browser.playable_only;
                 self.rebuild();
-                self.message = (if self.playable_only { "playable items only" } else { "all items" }).to_string();
+                self.message = (if self.browser.playable_only { "playable items only" } else { "all items" }).to_string();
             }
             KeyCode::Char('D') => {
-                self.show_all_dupes = !self.show_all_dupes;
+                self.browser.show_all_dupes = !self.browser.show_all_dupes;
                 self.rebuild();
-                self.message = (if self.show_all_dupes { "show all duplicates" } else { "group duplicates" }).to_string();
+                self.message = (if self.browser.show_all_dupes { "show all duplicates" } else { "group duplicates" }).to_string();
             }
             KeyCode::Char('/') => self.typing = true,
             KeyCode::Esc => {
-                if self.save.take().is_some() {
-                    self.message = "export cancelled".to_string();
-                } else if !self.query.is_empty() {
-                    self.query.clear();
+                if let Some(message) = self.export.cancel_running() {
+                    self.message = message;
+                } else if !self.browser.query.is_empty() {
+                    self.browser.query.clear();
                     self.rebuild();
                 } else {
                     self.deck.unload();
@@ -533,7 +312,7 @@ impl App {
     /// Whether the next frame differs from this one without any input: audio plays, bars or
     /// meters are still falling, or an export runs.
     fn animating(&self) -> bool {
-        self.save.is_some() || (self.deck.is_loaded() && !self.deck.paused()) || self.meters != (0.0, 0.0) || self.spectrum.levels.iter().chain(&self.spectrum.caps).any(|&v| v > 0.0)
+        is_animating(&self.deck, self.meters, &self.spectrum, self.export.is_running())
     }
 
     /// Advance the meters, the spectrum, exports and the end of the track. The motion follows
@@ -542,19 +321,10 @@ impl App {
         let now = Instant::now();
         let seconds = now.duration_since(std::mem::replace(&mut self.last_tick, now)).as_secs_f32().min(0.1);
         let fall = METER_FALL_PER_SECOND * seconds;
-        let (l, r) = self.deck.peaks();
-        self.meters = ((self.meters.0 - fall).max(l), (self.meters.1 - fall).max(r));
-        self.deck.analyze(&mut self.spectrum);
-        if let Some(error) = self.deck.take_error() {
+        if let Some(error) = tick_meters(&self.deck, &mut self.meters, &mut self.spectrum, fall) {
             self.message = format!("audio stream: {error}");
         }
-        let done = self.save.as_mut().and_then(|save| match save.step() {
-            Step::Progress => None,
-            Step::Done => Some(saved_message(save.path())),
-            Step::Failed(error) => Some(export_failed(save.path(), &error)),
-        });
-        if let Some(message) = done {
-            self.save = None;
+        if let Some(message) = self.export.step() {
             self.message = message;
         }
         if self.deck.finished() {
@@ -569,35 +339,32 @@ impl App {
 }
 
 fn row_line(app: &App, row: &Row, width: usize) -> Line<'static> {
+    let open = app.browser.is_open(row);
     match row {
-        Row::MediaType(media_type) => media_type_line(app, *media_type),
-        Row::Family(media_type, family) => family_line(app, *media_type, family),
-        Row::Item(index, depth) => item_line(app, *index, *depth, width),
+        Row::MediaType { media_type, playable, total } => {
+            let count = if app.browser.playable_only { format!("{playable}/{total}") } else { total.to_string() };
+            Line::from(vec![
+                Span::styled(if open { "▾ " } else { "▸ " }, Style::new().fg(ACCENT)),
+                Span::styled(label(*media_type), Style::new().add_modifier(Modifier::BOLD)),
+                Span::styled(format!("  {count}"), Style::new().fg(DIM)),
+            ])
+        }
+        Row::Family { family, playable, total, .. } => {
+            let count = if app.browser.playable_only { format!("{playable}/{total}") } else { total.to_string() };
+            Line::from(vec![
+                Span::raw("  "),
+                Span::styled(if open { "▾ " } else { "▸ " }, Style::new().fg(ACCENT)),
+                Span::raw(family.clone()),
+                Span::styled(format!("  {count}"), Style::new().fg(DIM)),
+            ])
+        }
+        Row::Item { index, depth } => item_line(app, *index, *depth, open, width),
     }
 }
 
-fn media_type_line(app: &App, k: MediaType) -> Line<'static> {
-    let open = app.expanded.contains(&media_type_key(k));
-    let total: usize = app.groups[&k].values().map(|f| f.items.len()).sum();
-    let playable: usize = app.groups[&k].values().map(|f| f.playable).sum();
-    let count = if app.playable_only { format!("{playable}/{total}") } else { total.to_string() };
-    Line::from(vec![
-        Span::styled(if open { "▾ " } else { "▸ " }, Style::new().fg(ACCENT)),
-        Span::styled(label(k), Style::new().add_modifier(Modifier::BOLD)),
-        Span::styled(format!("  {count}"), Style::new().fg(DIM)),
-    ])
-}
-
-fn family_line(app: &App, k: MediaType, f: &str) -> Line<'static> {
-    let open = app.expanded.contains(&family_key(k, f));
-    let family = &app.groups[&k][f];
-    let count = if app.playable_only { format!("{}/{}", family.playable, family.items.len()) } else { family.items.len().to_string() };
-    Line::from(vec![Span::raw("  "), Span::styled(if open { "▾ " } else { "▸ " }, Style::new().fg(ACCENT)), Span::raw(f.to_owned()), Span::styled(format!("  {count}"), Style::new().fg(DIM))])
-}
-
-fn item_line(app: &App, index: usize, depth: usize, width: usize) -> Line<'static> {
+fn item_line(app: &App, index: usize, depth: usize, open: bool, width: usize) -> Line<'static> {
     let item = app.item(index);
-    let pad = if app.query.is_empty() { 4 + depth * 2 } else { 0 };
+    let pad = if app.browser.query.is_empty() { 4 + depth * 2 } else { 0 };
     let playing = app.current == Some(index);
     let style = if !item.playable {
         Style::new().fg(DIM)
@@ -607,7 +374,7 @@ fn item_line(app: &App, index: usize, depth: usize, width: usize) -> Line<'stati
         Style::new()
     };
     let mark = if playing { "♪ " } else { "  " };
-    let fold = if item.media_type == MediaType::Xa && depth == 0 && !item.id.contains('@') { if app.expanded.contains(&item.id) { "▾ " } else { "▸ " } } else { "" };
+    let fold = if item.media_type == MediaType::Xa && depth == 0 && !item.id.contains('@') { if open { "▾ " } else { "▸ " } } else { "" };
     let time = music_length(item.duration);
     // Columns: the id, the title filling the rest, then the duration at the right edge.
     let name_width = if width >= 50 { 12 } else { 0 };
@@ -640,12 +407,12 @@ fn heading(text: &str) -> Line<'static> {
 
 /// The details panel text for the selected row.
 fn details_lines(app: &App) -> Vec<Line<'static>> {
-    match app.selected_row() {
-        Some(Row::Item(index, _)) => item_details(app, *index),
-        Some(Row::Family(k, f)) => {
-            vec![Line::raw(format!("{} / {f}", label(*k))), Line::raw(format!("{} items", app.groups[k][f].items.len()))]
+    match app.browser.selected_row() {
+        Some(Row::Item { index, .. }) => item_details(app, *index),
+        Some(Row::Family { media_type, family, total, .. }) => {
+            vec![Line::raw(format!("{} / {family}", label(*media_type))), Line::raw(format!("{total} items"))]
         }
-        Some(Row::MediaType(k)) => vec![Line::raw(label(*k)), Line::raw("Enter or → to open")],
+        Some(Row::MediaType { media_type, .. }) => vec![Line::raw(label(*media_type)), Line::raw("Enter or → to open")],
         None => vec![Line::raw("nothing selected")],
     }
 }
@@ -653,7 +420,7 @@ fn details_lines(app: &App) -> Vec<Line<'static>> {
 /// The details panel text for one item.
 fn item_details(app: &App, index: usize) -> Vec<Line<'static>> {
     let item = app.item(index);
-    let catalog = app.library.catalog();
+    let catalog = app.browser.library().catalog();
     let mut lines = vec![Line::styled(item.id.clone(), Style::new().fg(ACCENT).add_modifier(Modifier::BOLD)), Line::raw(item.name.clone())];
     if !item.title.is_empty() {
         lines.push(Line::raw(item.title.clone()));
@@ -685,7 +452,7 @@ fn item_details(app: &App, index: usize) -> Vec<Line<'static>> {
 
 /// The save progress, else the last message.
 fn status_line(app: &App) -> Line<'static> {
-    if let Some(save) = &app.save {
+    if let Some(save) = app.export.save() {
         let duration = save.duration();
         let percent = if duration > 0.0 { (save.rendered() / duration * 100.0) as u32 } else { 0 };
         Line::styled(format!("saving {}  {} / {}  ({percent}%)", save.id(), clock(save.rendered()), clock(duration)), Style::new().fg(Color::Yellow))
@@ -706,32 +473,37 @@ fn draw(frame: &mut Frame<'_>, app: &mut App) {
 
     let header = Line::from(vec![
         Span::styled("♫ Breath of Fire III", Style::new().add_modifier(Modifier::BOLD)),
-        Span::styled(format!("   ·   {} playable / {} items", app.playable, app.library.catalog().len()), Style::new().fg(DIM)),
+        Span::styled(format!("   ·   {} playable / {} items", app.browser.playable, app.browser.total()), Style::new().fg(DIM)),
     ]);
     if roomy(area) {
         frame.render_widget(Paragraph::new(header).block(Block::default().borders(Borders::ALL).border_style(Style::new().fg(ACCENT)).padding(Padding::horizontal(2))), rows[0]);
     } else {
         frame.render_widget(Paragraph::new(header), rows[0]);
     }
-    let title = if app.query.is_empty() && !app.typing { " Library ".to_string() } else { format!(" Search: {}{} · {} hits ", app.query, if app.typing { "▏" } else { "" }, app.rows.len()) };
+    let title = if app.browser.query.is_empty() && !app.typing {
+        " Library ".to_string()
+    } else {
+        format!(" Search: {}{} · {} hits ", app.browser.query, if app.typing { "▏" } else { "" }, app.browser.rows().len())
+    };
     let block = Block::default().borders(Borders::ALL).padding(padding(area)).title(title).border_style(Style::new().fg(if app.typing { Color::Yellow } else { ACCENT }));
     let width = block.inner(columns[0]).width as usize;
     let spaced = roomy(area);
     let items: Vec<ListItem<'_>> = app
-        .rows
+        .browser
+        .rows()
         .iter()
         .enumerate()
         .map(|(at, r)| {
             let line = row_line(app, r, width);
             // A blank line separates the type groups.
-            if spaced && at > 0 && matches!(r, Row::MediaType(_)) { ListItem::new(Text::from(vec![Line::raw(""), line])) } else { ListItem::new(line) }
+            if spaced && at > 0 && matches!(r, Row::MediaType { .. }) { ListItem::new(Text::from(vec![Line::raw(""), line])) } else { ListItem::new(line) }
         })
         .collect();
     let list = List::new(items).block(block).highlight_style(Style::new().bg(Color::Rgb(31, 52, 112)).fg(Color::White).add_modifier(Modifier::BOLD));
     frame.render_stateful_widget(list, columns[0], &mut app.state);
-    if app.rows.is_empty() {
+    if app.browser.rows().is_empty() {
         let inner = Block::default().borders(Borders::ALL).padding(padding(area)).inner(columns[0]);
-        let message = if app.query.is_empty() { "Nothing to list." } else { "No matches. Esc clears the search." };
+        let message = if app.browser.query.is_empty() { "Nothing to list." } else { "No matches. Esc clears the search." };
         frame.render_widget(Paragraph::new(Line::styled(message, Style::new().fg(DIM))), inner);
     }
 
@@ -754,7 +526,7 @@ fn draw(frame: &mut Frame<'_>, app: &mut App) {
     if app.help {
         draw_help(frame, area, &app.global.exports());
     }
-    if app.export.is_some() {
+    if app.export.menu().is_some() {
         draw_export_menu(frame, app, area);
     }
 }
@@ -1091,22 +863,8 @@ fn popup_for(area: Rect, lines: &[Line<'_>]) -> Rect {
 
 fn draw_help(frame: &mut Frame<'_>, area: Rect, export_dir: &std::path::Path) {
     let folder = tail_fit(&export_dir.display().to_string(), 44);
-    let lines = vec![
-        Line::raw("Move     j/k ↑/↓   g/G top/bottom   d/u page"),
-        Line::raw("         h/l ←/→ close/open"),
-        Line::raw("Play     Enter play   Space pause   s stop"),
-        Line::raw("         n/N next/prev   [ ] seek 5 s"),
-        Line::raw("         + - volume   M mute   c play on"),
-        Line::raw("Loop     m loop on/off (on by default)"),
-        Line::raw("Save     e export menu   w quick WAV"),
-        Line::raw("         x native package   X sequence package"),
-        Line::raw("Formats  music: WAV FLAC Ogg MIDI sequence"),
-        Line::raw("         sample: WAV FLAC Ogg VAG   bank: VAB"),
-        Line::raw("         XA and CD: WAV FLAC Ogg"),
-        Line::raw(format!("Folder   {folder}")),
-        Line::raw("Find     / search (Esc clears)   a all items   D toggle dupes"),
-        Line::raw("Other    ? this help   Esc clear or stop   q quit"),
-    ];
+    let mut lines: Vec<Line<'static>> = HELP.iter().map(|(keys, what)| Line::raw(format!("{keys:<16} {what}"))).collect();
+    lines.push(Line::raw(format!("{:<16} {folder}", "Folder (E)")));
     let rect = popup_for(area, &lines);
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(Block::default().borders(Borders::ALL).padding(Padding::uniform(1)).title(" Keys ")), rect);
@@ -1115,7 +873,7 @@ fn draw_help(frame: &mut Frame<'_>, area: Rect, export_dir: &std::path::Path) {
 /// The export menu: the item's name, the export folder and one row per format
 /// it supports, with the file each row writes.
 fn draw_export_menu(frame: &mut Frame<'_>, app: &App, area: Rect) {
-    let Some(menu) = &app.export else { return };
+    let Some(menu) = app.export.menu() else { return };
     let item = app.item(menu.item);
     let mut lines = vec![
         Line::styled(

@@ -5,38 +5,15 @@ use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, Render
 
 use super::chooser::Target;
 use super::icons::icon;
-use super::list::{self, Row};
 use super::widgets::{Palette, RADIUS, button, chip, field, meter, panel, slider, spectrum, transport};
 use super::{ExportMenu, Field, Gui, State, describe};
+use crate::browser::{HELP, Row, item_label};
 use crate::deck::clock;
 use bof3player::catalog::Item;
 use bof3player::discover::SourceType;
 
 /// Height of a list row.
 const ROW: f32 = 28.0;
-
-/// The keys the help lists, as in the terminal browser.
-const HELP: [(&str, &str); 19] = [
-    ("Space", "Play or pause"),
-    ("Enter", "Play the item, or open or close a group"),
-    ("Up Down  j k", "Move"),
-    ("PgUp PgDn  d u", "Move a page"),
-    ("g G  Home End", "First or last row"),
-    ("Right Left  l h", "Open a group, or close it and move to its parent"),
-    ("n N", "Next or previous playable item"),
-    ("[ ]", "Seek 5 s back or forward"),
-    ("+ -", "Volume"),
-    ("m", "Loop the track"),
-    ("M", "Mute or unmute"),
-    ("c", "Play on when an item ends"),
-    ("/", "Filter (Enter keeps it, Esc clears it)"),
-    ("a", "All items, or playable items only"),
-    ("s  Esc", "Stop"),
-    ("w", "Save the item as WAV"),
-    ("e", "Export menu: WAV, FLAC, Ogg Vorbis and native files"),
-    ("x X", "Save the native file, or the sequence package"),
-    ("?  q", "Help, quit"),
-];
 
 impl Render for Gui {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -73,7 +50,7 @@ impl Render for Gui {
             root = root.child(overlay(self.chooser_card(chooser, cx)));
         } else if self.help {
             root = root.child(overlay(Self::help_card()));
-        } else if let Some(menu) = &self.export {
+        } else if let Some(menu) = self.export.menu() {
             root = root.child(overlay(self.export_card(menu, cx)));
         }
         root
@@ -89,9 +66,9 @@ impl Gui {
     fn header(&self) -> Div {
         let palette = Palette::get();
         let (counts, media_type) = match &self.state {
-            State::Ready(browser) => (
-                format!("{} playable / {} items", browser.tree.playable, browser.tree.total()),
-                match browser.loaded.media_type {
+            State::Ready { loaded, browser } => (
+                format!("{} playable / {} items", browser.playable, browser.total()),
+                match loaded.media_type {
                     SourceType::Disc => "Disc image",
                     SourceType::Folder => "Data folder",
                 },
@@ -100,7 +77,7 @@ impl Gui {
             State::Failed(_) => ("No game data loaded".to_string(), ""),
         };
         let disc = match &self.state {
-            State::Ready(browser) => browser.loaded.path.file_name().map_or_else(|| browser.loaded.path.display().to_string(), |name| name.to_string_lossy().into_owned()),
+            State::Ready { loaded, .. } => loaded.path.file_name().map_or_else(|| loaded.path.display().to_string(), |name| name.to_string_lossy().into_owned()),
             _ => String::new(),
         };
         div()
@@ -180,26 +157,30 @@ impl Gui {
                 ),
                 &failed.probes,
             ),
-            State::Ready(browser) if browser.rows.is_empty() => notice("Nothing to list", "", "No item matches. Clear the filter, or press a to show all items.", None, &[]),
-            State::Ready(browser) => uniform_list(
+            State::Ready { browser, .. } if browser.rows().is_empty() => notice("Nothing to list", "", "No item matches. Clear the filter, or press a to show all items.", None, &[]),
+            State::Ready { browser, .. } => uniform_list(
                 "rows",
-                browser.rows.len(),
+                browser.rows().len(),
                 cx.processor(|gui, range: std::ops::Range<usize>, _, cx| {
                     gui.visible.set((range.start, range.end));
-                    let State::Ready(browser) = &gui.state else { return Vec::new() };
+                    let State::Ready { browser, .. } = &gui.state else { return Vec::new() };
                     range
                         .map(|ix| {
-                            let row = browser.rows[ix];
-                            let open = browser.tree.is_open(&row);
-                            let selected = ix == browser.selected;
-                            let playing = matches!(row, Row::Item(item) if gui.current.is_some_and(|c| std::ptr::eq(c, item)));
-                            row_view(ix, row, open, selected, playing).on_click(cx.listener(move |gui, event: &ClickEvent, _, cx| {
+                            let row = &browser.rows()[ix];
+                            let open = browser.is_open(row);
+                            let selected = ix == browser.selected();
+                            let playing = matches!(row, Row::Item { index, .. } if gui.current == Some(*index));
+                            let item_index = match row {
+                                Row::Item { index, .. } => Some(*index),
+                                _ => None,
+                            };
+                            row_view(ix, row, browser, gui.playable_only, open, selected, playing).on_click(cx.listener(move |gui, event: &ClickEvent, _, cx| {
                                 gui.editing = None;
                                 gui.select(ix);
-                                match row {
-                                    Row::Item(item) if event.click_count() >= 2 => gui.play(item),
-                                    Row::Item(_) => {}
-                                    _ => gui.toggle(None),
+                                match item_index {
+                                    Some(index) if event.click_count() >= 2 => gui.play(index),
+                                    Some(_) => {}
+                                    None => gui.toggle(None),
                                 }
                                 cx.notify();
                             }))
@@ -219,8 +200,8 @@ impl Gui {
         let (position, duration) = self.deck.times();
         let loaded = self.deck.is_loaded();
         let paused = self.deck.paused();
-        let shown = self.current.or_else(|| self.selected_item());
-        let title = shown.map_or_else(|| "Nothing selected".to_string(), |item| list::label(item).to_string());
+        let shown = self.current.or_else(|| self.selected_item()).and_then(|index| self.item_ref(index));
+        let title = shown.map_or_else(|| "Nothing selected".to_string(), |item| item_label(item).to_string());
         let (state, state_color) = match (self.current, paused) {
             (Some(_), false) => ("Playing", palette.success),
             (Some(_), true) => ("Paused", palette.warning),
@@ -230,7 +211,7 @@ impl Gui {
         let window = self.deck.loop_window();
         let mark = window.filter(|_| duration > 0.0 && self.looping).map(|(a, b)| ((a / duration) as f32, (b / duration) as f32));
         let dup_info = match (&self.state, shown) {
-            (State::Ready(browser), Some(item)) => browser.loaded.library.catalog().groups().group_members(&item.id).map(|m| format!("{} duplicates", m.len())),
+            (State::Ready { browser, .. }, Some(item)) => browser.library().catalog().groups().group_members(&item.id).map(|m| format!("{} duplicates", m.len())),
             _ => None,
         };
         let mut details = shown.map(|item| format!("{}  ·  {}", describe(item), item.id)).unwrap_or_default();
@@ -241,10 +222,7 @@ impl Gui {
             details.push_str(&format!("  ·  {d}"));
         }
         let same_as = match (&self.state, shown) {
-            (State::Ready(browser), Some(item)) => {
-                let cat = browser.loaded.library.catalog();
-                cat.same_as_text(item)
-            }
+            (State::Ready { browser, .. }, Some(item)) => browser.library().catalog().same_as_text(item),
             _ => None,
         }
         .map(|text| format!("Same as {text}"));
@@ -340,7 +318,7 @@ impl Gui {
 
     fn status_row(&self) -> Div {
         let palette = Palette::get();
-        let text: SharedString = if let Some(save) = &self.save {
+        let text: SharedString = if let Some(save) = self.export.save() {
             let percent = (save.rendered() / save.duration().max(0.001) * 100.0).min(100.0) as u32;
             format!("Saving {}  {} / {}  ({percent}%)", save.id(), clock(save.rendered()), clock(save.duration())).into()
         } else if !self.message.is_empty() {
@@ -349,7 +327,7 @@ impl Gui {
             let output = format!("Output: {}", self.deck.device);
             output.into()
         };
-        let is_problem = self.save.is_none() && (self.message.starts_with("Cannot") || self.message.starts_with("Could not") || self.message.contains("error"));
+        let is_problem = !self.export.is_running() && (self.message.starts_with("Cannot") || self.message.starts_with("Could not") || self.message.contains("error"));
         div()
             .flex()
             .items_center()
@@ -394,7 +372,7 @@ impl Gui {
             .gap_1()
             .p_5()
             .w(px(620.0))
-            .child(div().text_lg().font_weight(FontWeight::BOLD).child(format!("Export {}", list::label(menu.item))))
+            .child(div().text_lg().font_weight(FontWeight::BOLD).child(format!("Export {}", self.item_ref(menu.item).map_or("", item_label))))
             .child(
                 div().pb_2().flex().items_center().gap_3().child(div().flex_1().text_color(palette.muted).child(format!("Folder: {}", bof3player::save::absolute(&self.export_dir).display()))).child(
                     button("folder", Some("folder"), "Change", true).on_click(cx.listener(|gui, _, _, cx| {
@@ -431,7 +409,7 @@ fn notice(title: &str, problem: &str, next: &str, action: Option<AnyElement>, de
 }
 
 /// One row of the list.
-fn row_view(ix: usize, row: Row, open: bool, selected: bool, playing: bool) -> gpui::Stateful<Div> {
+fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, playable_only: bool, open: bool, selected: bool, playing: bool) -> gpui::Stateful<Div> {
     let palette = Palette::get();
     let base = div()
         .id(ix)
@@ -449,18 +427,23 @@ fn row_view(ix: usize, row: Row, open: bool, selected: bool, playing: bool) -> g
         .when(!selected, |row| row.hover(|style| style.bg(palette.hover)));
     let chevron = |color| icon(if open { "chevron-down" } else { "chevron-right" }, 14.0).text_color(color);
     match row {
-        Row::MediaType(media_type, count) => base
-            .font_weight(FontWeight::BOLD)
-            .child(chevron(palette.accent))
-            .child(icon(media_type_icon(media_type), 16.0).text_color(palette.accent))
-            .child(div().text_color(palette.text).child(media_type.label()))
-            .child(div().text_color(palette.muted).font_weight(FontWeight::NORMAL).child(count.to_string())),
-        Row::Family(_, family, count) => base.pl(px(34.0)).child(chevron(palette.muted)).child(div().child(family)).child(div().text_color(palette.muted).child(count.to_string())),
-        Row::Item(item) => item_row(base, item, playing),
+        Row::MediaType { media_type, playable, total } => {
+            let count = if playable_only { *playable } else { *total };
+            base.font_weight(FontWeight::BOLD)
+                .child(chevron(palette.accent))
+                .child(icon(media_type_icon(*media_type), 16.0).text_color(palette.accent))
+                .child(div().text_color(palette.text).child(media_type.label()))
+                .child(div().text_color(palette.muted).font_weight(FontWeight::NORMAL).child(count.to_string()))
+        }
+        Row::Family { family, playable, total, .. } => {
+            let count = if playable_only { *playable } else { *total };
+            base.pl(px(34.0)).child(chevron(palette.muted)).child(div().child(family.clone())).child(div().text_color(palette.muted).child(count.to_string()))
+        }
+        Row::Item { index, .. } => item_row(base, browser.item(*index), playing),
     }
 }
 
-fn item_row(base: gpui::Stateful<Div>, item: &'static Item, playing: bool) -> gpui::Stateful<Div> {
+fn item_row(base: gpui::Stateful<Div>, item: &Item, playing: bool) -> gpui::Stateful<Div> {
     let palette = Palette::get();
     let length = item.duration.map_or_else(String::new, clock);
     let color = match (playing, item.playable) {
@@ -470,7 +453,7 @@ fn item_row(base: gpui::Stateful<Div>, item: &'static Item, playing: bool) -> gp
     };
     base.pl(px(56.0))
         .child(div().w(px(14.0)).child(icon("play", 12.0).text_color(if playing { palette.success } else { transparent_black() })))
-        .child(div().w(px(280.0)).overflow_hidden().whitespace_nowrap().text_color(color).child(list::label(item).to_string()))
+        .child(div().w(px(280.0)).overflow_hidden().whitespace_nowrap().text_color(color).child(item_label(item).to_string()))
         .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_color(palette.muted).child(if item.playable { item.id.clone() } else { format!("{}  ·  no audio", item.id) }))
         .child(div().text_color(palette.muted).child(length))
 }

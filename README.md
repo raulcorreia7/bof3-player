@@ -32,7 +32,7 @@ flowchart LR
 ```
 
 Alongside the three player apps, this repository holds reusable PlayStation crates (`psx-audio`,
-`psx-cd`, `psx-formats`, `psx-machine`, and `emi`) with Rust and C APIs. [bof3-tools](https://github.com/raulcorreia7/bof3-tools)
+`psx-cd`, `psx-formats`, `psx-machine`, and `emi`) with a Rust API. [bof3-tools](https://github.com/raulcorreia7/bof3-tools)
 depends on these crates for disc reading, audio decoding, and emulation.
 
 ## Requirements
@@ -109,8 +109,7 @@ list all Makefile targets.
 
 - [docs/player.md](docs/player.md): commands, switches, keyboard shortcuts, and `bof3-names.json`.
 - [docs/crates.md](docs/crates.md): PlayStation and EMI library crates.
-- [docs/rust-api.md](docs/rust-api.md) and [docs/c-api.md](docs/c-api.md): embedding the player in
-  Rust or C.
+- [docs/rust-api.md](docs/rust-api.md): embedding the player in Rust.
 - [docs/spu-model.md](docs/spu-model.md) and [docs/PROVENANCE.md](docs/PROVENANCE.md): SPU audio
   model and hardware references.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md): contribution checks and

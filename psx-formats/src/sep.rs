@@ -214,6 +214,20 @@ impl Sequence {
         self.events.iter().any(|event| event.event_type() == EventType::NoteOn && event.data2 != 0)
     }
 
+    /// The bytes of this sequence block (header and encoded events).
+    pub fn encode(&self) -> Vec<u8> {
+        let events = encode_events(self);
+        let mut out = Vec::with_capacity(13 + events.len());
+        push_u16_be(&mut out, self.seq_id);
+        push_u16_be(&mut out, self.resolution);
+        push_u24_be(&mut out, self.tempo_us);
+        out.push(self.time_num);
+        out.push(self.time_den);
+        push_u32_be(&mut out, events.len() as u32);
+        out.extend_from_slice(&events);
+        out
+    }
+
     /// Programs the note-carrying channels select, one bit each.
     pub fn programs_used(&self) -> u128 {
         let mut program = [0u8; CHANNELS];
@@ -331,14 +345,7 @@ impl Package {
         out.extend_from_slice(SEP_MAGIC);
         out.extend_from_slice(&VERSION.to_be_bytes());
         for sequence in &self.sequences {
-            let events = encode_events(sequence);
-            push_u16_be(&mut out, sequence.seq_id);
-            push_u16_be(&mut out, sequence.resolution);
-            push_u24_be(&mut out, sequence.tempo_us);
-            out.push(sequence.time_num);
-            out.push(sequence.time_den);
-            push_u32_be(&mut out, events.len() as u32);
-            out.extend_from_slice(&events);
+            out.extend_from_slice(&sequence.encode());
         }
         out
     }

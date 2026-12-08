@@ -7,7 +7,6 @@
 
 mod chooser;
 mod icons;
-mod list;
 mod load;
 mod view;
 mod widgets;
@@ -26,22 +25,16 @@ use gpui::{
 
 use clap::Parser;
 
+use crate::browser::{Browser, ExportController, ExportMenu, PAGE, Row, SEEK_STEP, VOLUME_STEP, is_animating, tick_meters};
 use crate::deck::Deck;
 use crate::options::Global;
 use crate::spectrum::Spectrum;
 use bof3player::catalog::{Item, MediaType};
 use bof3player::player::Loop;
-use bof3player::save::{ExportFormat, ExportOptions, Format, OggQuality, Save, Step, export_failed, export_path, saved_message};
+use bof3player::save::{ExportFormat, OggQuality};
 use chooser::{Chooser, Target};
-use list::{Row, Tree};
 use load::{Failed, Loaded, Loading};
 
-/// Seconds a seek key moves.
-const SEEK_STEP: f64 = 5.0;
-/// Volume change per key press.
-const VOLUME_STEP: f32 = 0.05;
-/// Rows a page key moves.
-const PAGE: isize = 15;
 /// Levels fall this much per tick.
 const METER_FALL: f32 = 0.02;
 /// Bands of the spectrum analyzer.
@@ -104,15 +97,7 @@ fn start() -> Option<Application> {
 enum State {
     Loading(Loading),
     Failed(Failed),
-    Ready(Browser),
-}
-
-/// An opened catalog and its list.
-struct Browser {
-    loaded: Loaded,
-    tree: Tree,
-    rows: Vec<Row>,
-    selected: usize,
+    Ready { loaded: Loaded, browser: Browser },
 }
 
 /// A text field that takes the keyboard.
@@ -122,22 +107,13 @@ enum Field {
     Path,
 }
 
-/// The open export menu: the item, its formats, their target files and the render settings.
-struct ExportMenu {
-    item: &'static Item,
-    selected: usize,
-    rows: Vec<(Format, PathBuf)>,
-    loops: Option<u32>,
-    quality: OggQuality,
-}
-
 struct Gui {
     state: State,
     /// The switches the window started with.
     global: Global,
     deck: Deck,
-    /// The item the deck holds.
-    current: Option<&'static Item>,
+    /// Catalog index of the item the deck holds.
+    current: Option<usize>,
     filter: String,
     /// Text of the path field.
     path: String,
@@ -149,8 +125,7 @@ struct Gui {
     message: String,
     help: bool,
     chooser: Option<Chooser>,
-    export: Option<ExportMenu>,
-    save: Option<Save>,
+    export: ExportController,
     export_dir: PathBuf,
     meters: (f32, f32),
     spectrum: Spectrum,
@@ -187,8 +162,7 @@ impl Gui {
             message: String::new(),
             help: false,
             chooser: None,
-            export: None,
-            save: None,
+            export: ExportController::default(),
             export_dir: global.export_dir.clone(),
             global,
             meters: (0.0, 0.0),
@@ -203,21 +177,12 @@ impl Gui {
 
     /// Advance what moves without input, and redraw while something does.
     fn tick(&mut self, cx: &mut Context<Self>) {
-        let busy = matches!(self.state, State::Loading(_)) || self.save.is_some();
+        let busy = matches!(self.state, State::Loading(_)) || self.export.is_running();
         self.poll_loading();
-        let (left, right) = self.deck.peaks();
-        self.meters = ((self.meters.0 - METER_FALL).max(left), (self.meters.1 - METER_FALL).max(right));
-        self.deck.analyze(&mut self.spectrum);
-        if let Some(error) = self.deck.take_error() {
+        if let Some(error) = tick_meters(&self.deck, &mut self.meters, &mut self.spectrum, METER_FALL) {
             self.message = format!("Audio output error: {error}. Check the output device.");
         }
-        let done = self.save.as_mut().and_then(|save| match save.step() {
-            Step::Progress => None,
-            Step::Done => Some(saved_message(save.path())),
-            Step::Failed(error) => Some(export_failed(save.path(), &error)),
-        });
-        if let Some(message) = done {
-            self.save = None;
+        if let Some(message) = self.export.step() {
             self.message = message;
         }
         if self.deck.finished() {
@@ -228,8 +193,7 @@ impl Gui {
                 self.current = None;
             }
         }
-        let moving = self.deck.is_loaded() && !self.deck.paused() || self.meters != (0.0, 0.0) || self.spectrum.levels.iter().any(|&level| level > 0.0);
-        if busy || moving {
+        if busy || is_animating(&self.deck, self.meters, &self.spectrum, self.export.is_running()) {
             cx.notify();
         }
     }
@@ -251,10 +215,12 @@ impl Gui {
                 if let Some(notice) = &loaded.notice {
                     self.message.clone_from(notice);
                 }
-                let tree = Tree::new(loaded.library);
-                let rows = tree.rows(&self.filter, self.playable_only);
-                let selected = rows.iter().position(|row| matches!(row, Row::Item(_))).unwrap_or(0);
-                State::Ready(Browser { loaded, tree, rows, selected })
+                let mut browser = Browser::new(std::sync::Arc::clone(&loaded.library), true);
+                browser.query.clone_from(&self.filter);
+                browser.playable_only = self.playable_only;
+                browser.show_all_dupes = self.show_all_dupes;
+                browser.rebuild();
+                State::Ready { loaded, browser }
             }
             Err(failed) => {
                 if self.chooser.is_none() {
@@ -267,39 +233,40 @@ impl Gui {
 
     /// Rebuild the rows and keep the selection on the same row when it is still listed.
     fn rebuild(&mut self) {
-        let State::Ready(browser) = &mut self.state else { return };
-        let keep = browser.rows.get(browser.selected).map(Row::key);
-        let mut rows = browser.tree.rows(&self.filter, self.playable_only);
-        if !self.show_all_dupes {
-            let catalog = browser.loaded.library.catalog();
-            let groups = catalog.groups();
-            let mut seen = std::collections::BTreeSet::new();
-            rows.retain(|row| !matches!(row, Row::Item(item) if groups.is_repeat(&item.id, &mut seen)));
-        }
-        browser.rows = rows;
-        browser.selected = keep.and_then(|key| browser.rows.iter().position(|row| row.key() == key)).unwrap_or_else(|| browser.rows.iter().position(|row| matches!(row, Row::Item(_))).unwrap_or(0));
+        let State::Ready { browser, .. } = &mut self.state else { return };
+        browser.query.clone_from(&self.filter);
+        browser.playable_only = self.playable_only;
+        browser.show_all_dupes = self.show_all_dupes;
+        browser.rebuild();
         self.reveal();
     }
 
-    fn selected_row(&self) -> Option<Row> {
+    fn selected_row(&self) -> Option<&Row> {
         match &self.state {
-            State::Ready(browser) => browser.rows.get(browser.selected).copied(),
+            State::Ready { browser, .. } => browser.selected_row(),
             _ => None,
         }
     }
 
-    fn selected_item(&self) -> Option<&'static Item> {
-        match self.selected_row() {
-            Some(Row::Item(item)) => Some(item),
+    fn selected_item(&self) -> Option<usize> {
+        match &self.state {
+            State::Ready { browser, .. } => browser.selected_item(),
+            _ => None,
+        }
+    }
+
+    fn item_ref(&self, index: usize) -> Option<&Item> {
+        match &self.state {
+            State::Ready { browser, .. } => Some(browser.item(index)),
             _ => None,
         }
     }
 
     /// Scroll just far enough to show the selected row.
     fn reveal(&self) {
-        let State::Ready(browser) = &self.state else { return };
+        let State::Ready { browser, .. } = &self.state else { return };
         let (first, end) = self.visible.get();
-        let at = browser.selected;
+        let at = browser.selected();
         if at <= first {
             self.scroll.scroll_to_item_strict(at, ScrollStrategy::Top);
         } else if at + 1 >= end {
@@ -308,79 +275,58 @@ impl Gui {
     }
 
     fn select(&mut self, index: usize) {
-        if let State::Ready(browser) = &mut self.state {
-            browser.selected = index.min(browser.rows.len().saturating_sub(1));
+        if let State::Ready { browser, .. } = &mut self.state {
+            browser.select(index);
         }
         self.reveal();
     }
 
     fn move_by(&mut self, delta: isize) {
-        if let State::Ready(browser) = &self.state {
-            self.select(browser.selected.saturating_add_signed(delta));
+        if let State::Ready { browser, .. } = &mut self.state {
+            browser.move_by(delta);
         }
+        self.reveal();
     }
 
     fn toggle(&mut self, open: Option<bool>) {
-        if let State::Ready(browser) = &mut self.state
-            && let Some(row) = browser.rows.get(browser.selected).copied()
-        {
-            browser.tree.set_open(&row, open);
-            self.rebuild();
+        if let State::Ready { browser, .. } = &mut self.state {
+            browser.toggle(open);
         }
+        self.reveal();
     }
 
     /// Close the selected group, or move to the group an item sits in.
     fn collapse_or_parent(&mut self) {
-        let State::Ready(browser) = &mut self.state else { return };
-        let Some(row) = browser.rows.get(browser.selected).copied() else { return };
-        if !matches!(row, Row::Item(_)) && browser.tree.is_open(&row) {
-            browser.tree.set_open(&row, Some(false));
-            self.rebuild();
-            return;
+        if let State::Ready { browser, .. } = &mut self.state {
+            browser.collapse_or_parent();
         }
-        let above = &browser.rows[..browser.selected];
-        let parent = match row {
-            Row::Item(_) => above.iter().rposition(|row| matches!(row, Row::Family(..))),
-            _ => None,
-        }
-        .or_else(|| above.iter().rposition(|row| matches!(row, Row::MediaType(..))));
-        if let Some(parent) = parent {
-            self.select(parent);
-        }
+        self.reveal();
     }
 
     fn activate(&mut self) {
-        match self.selected_row() {
-            Some(Row::Item(item)) => self.play(item),
+        match self.selected_row().cloned() {
+            Some(Row::Item { index, .. }) => self.play(index),
             Some(_) => self.toggle(None),
             None => {}
         }
     }
 
-    fn play(&mut self, item: &'static Item) {
-        let State::Ready(browser) = &self.state else { return };
-        if !item.playable {
-            self.message = format!("{} carries no audio: {}", item.id, item.detail);
-            return;
-        }
-        match browser.loaded.library.player_with(item, self.global.player_options()) {
-            Ok(mut player) => {
-                if self.looping {
-                    player.set_loop(Loop::Forever);
-                }
-                self.deck.load(player);
-                self.current = Some(item);
+    fn play(&mut self, index: usize) {
+        let State::Ready { browser, .. } = &self.state else { return };
+        match browser.play(index, self.global.player_options(), self.looping, &self.deck) {
+            Ok(()) => {
+                self.current = Some(index);
                 self.message.clear();
             }
-            Err(error) => self.message = format!("Cannot play {}: {error}. Pick another item.", item.id),
+            Err(error) => self.message = format!("{error} Pick another item."),
         }
     }
 
     fn toggle_pause(&mut self) {
         if self.deck.is_loaded() {
             self.deck.set_paused(!self.deck.paused());
-        } else if let Some(item) = self.selected_item() {
-            self.play(item);
+        } else if let Some(index) = self.selected_item() {
+            self.play(index);
         }
     }
 
@@ -391,16 +337,11 @@ impl Gui {
 
     /// Play the next or previous playable item after or before the playing one.
     fn step_item(&mut self, forward: bool) {
-        let State::Ready(browser) = &self.state else { return };
-        let from = self.current.and_then(|now| browser.rows.iter().position(|row| matches!(row, Row::Item(item) if std::ptr::eq(*item, now)))).unwrap_or(browser.selected);
-        let playable = |at: &usize| matches!(browser.rows[*at], Row::Item(item) if item.playable);
-        let next = if forward { (from + 1..browser.rows.len()).find(playable) } else { (0..from).rev().find(playable) };
-        match next {
-            Some(at) => {
-                self.select(at);
-                if let Some(item) = self.selected_item() {
-                    self.play(item);
-                }
+        let State::Ready { browser, .. } = &mut self.state else { return };
+        match browser.step_playable(self.current, forward) {
+            Some(index) => {
+                self.reveal();
+                self.play(index);
             }
             None if forward => self.stop(),
             None => self.message = "This is the first item.".to_string(),
@@ -427,65 +368,47 @@ impl Gui {
     }
 
     fn start_save(&mut self, format: ExportFormat, loops: Option<u32>, quality: OggQuality) {
-        if self.save.is_some() {
-            self.message = "An export is running.".to_string();
-            return;
-        }
-        let (State::Ready(browser), Some(item)) = (&self.state, self.selected_item()) else { return };
-        let export = ExportOptions { loops, fade: self.global.fade.unwrap_or(10.0), format, quality: quality.quality(), seconds: None };
-        match Save::start(browser.loaded.library, item, self.global.player_options(), &self.export_dir, export) {
-            Ok(save) => {
-                self.message.clear();
-                self.save = Some(save);
-            }
-            Err(error) => self.message = format!("Could not save: {error}. Choose another item or folder."),
-        }
+        let State::Ready { browser, .. } = &self.state else { return };
+        let Some(index) = browser.selected_item() else { return };
+        let fade = self.global.fade.unwrap_or(10.0);
+        self.message = self.export.start_save(browser.library(), browser.item(index), self.global.player_options(), &self.export_dir, fade, format, loops, quality);
     }
 
     fn export_native(&mut self, sequence: bool) {
-        let (State::Ready(browser), Some(item)) = (&self.state, self.selected_item()) else { return };
-        self.message = bof3player::save::export_native(browser.loaded.library, item, &self.export_dir, sequence);
+        let State::Ready { browser, .. } = &self.state else { return };
+        let Some(index) = browser.selected_item() else { return };
+        self.message = self.export.export_native(browser.library(), browser.item(index), &self.export_dir, sequence);
     }
 
     fn open_export(&mut self) {
-        if self.save.is_some() {
-            self.message = "An export is running.".to_string();
-            return;
-        }
-        let Some(item) = self.selected_item() else {
+        let State::Ready { browser, .. } = &self.state else { return };
+        let Some(index) = browser.selected_item() else {
             self.message = "Select an item to export.".to_string();
             return;
         };
-        let rows = Format::for_media_type(item.media_type).iter().map(|&format| (format, export_path(&self.export_dir, item, format.extension()))).collect();
-        self.export = Some(ExportMenu { item, selected: 0, rows, loops: self.global.loops, quality: OggQuality::Normal });
-        self.help = false;
-    }
-
-    fn choose_export(&mut self) {
-        let Some(menu) = self.export.take() else { return };
-        let (format, _) = menu.rows[menu.selected];
-        if let Some(export) = format.export_format() {
-            self.start_save(export, menu.loops, menu.quality);
-        } else {
-            self.export_native(format == Format::Sequence);
+        match self.export.open(index, browser.item(index), &self.export_dir, self.global.loops) {
+            Ok(()) => self.help = false,
+            Err(error) => self.message = error,
         }
     }
 
+    fn choose_export(&mut self) {
+        let State::Ready { browser, .. } = &self.state else { return };
+        let fade = self.global.fade.unwrap_or(10.0);
+        self.message = self.export.choose(browser.library(), self.global.player_options(), &self.export_dir, fade);
+    }
+
     fn export_key(&mut self, name: &str) {
-        let Some(menu) = &mut self.export else { return };
         match name {
-            "escape" | "q" => {
-                self.export = None;
-                self.message = "Export cancelled.".to_string();
-            }
+            "escape" | "q" => self.message = self.export.cancel_menu(),
             "enter" => self.choose_export(),
             "f" => self.browse_for(Target::Export),
-            "j" | "down" => menu.selected = (menu.selected + 1).min(menu.rows.len() - 1),
-            "k" | "up" => menu.selected = menu.selected.saturating_sub(1),
-            "]" => menu.loops = Some((menu.loops.unwrap_or(1) + 1).min(99)),
-            "[" => menu.loops = Some(menu.loops.unwrap_or(1).saturating_sub(1).max(1)),
-            "+" | "=" => menu.quality = menu.quality.next(1),
-            "-" => menu.quality = menu.quality.next(-1),
+            "j" | "down" => self.export.move_by(1),
+            "k" | "up" => self.export.move_by(-1),
+            "]" => self.export.change_loops(1),
+            "[" => self.export.change_loops(-1),
+            "+" | "=" => self.export.change_quality(1),
+            "-" => self.export.change_quality(-1),
             _ => {}
         }
     }
@@ -503,7 +426,7 @@ impl Gui {
             self.chooser_key(name);
         } else if self.help {
             self.help = false;
-        } else if self.export.is_some() {
+        } else if self.export.menu().is_some() {
             self.export_key(name);
         } else if !self.browse_key_with_event(name, keystroke, cx) {
             return;
@@ -592,8 +515,8 @@ impl Gui {
             }
             "/" => self.editing = Some(Field::Filter),
             "escape" => {
-                if self.save.take().is_some() {
-                    self.message = "Export cancelled.".to_string();
+                if let Some(message) = self.export.cancel_running() {
+                    self.message = message;
                 } else if !self.filter.is_empty() {
                     self.filter.clear();
                     self.rebuild();

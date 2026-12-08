@@ -24,11 +24,12 @@ use core::cmp::Ordering;
 use crate::clock;
 use crate::dedup::{self, Groups};
 use crate::error::{Error, Result};
-use crate::format::emi::{self as emi_format, Emi, EntryType};
-use crate::format::sep::{self, Package};
-use crate::format::vab::{Bank, Tone, Vag};
-use crate::format::wav;
-use crate::format::xa;
+use emi::{Archive as EmiArchive, TYPE_CUE, TYPE_SEP, TYPE_VAB_BODY, TYPE_VAB_HEADER};
+use psx_formats::sep::{self, Package};
+use psx_formats::vab::{Bank, Tone, Vag};
+use psx_formats::{VAB_SAMPLE_RATE, wav, xa};
+
+use crate::emi_error;
 use crate::source::{Blob, Source};
 use crate::xa_cues::{self, CueTable};
 use emi::cue::CueTable as BankCues;
@@ -510,19 +511,19 @@ fn bank_tones(vab: &Bank, tones_of_bank: &[Tone]) -> BankTones {
 fn add_archive(items: &mut Vec<Item>, source: &dyn Source, path: &str, naming: &dyn Naming) -> Result<()> {
     let blob = source.open(path)?;
     let bytes = blob.bytes()?;
-    let emi = Emi::parse(&bytes)?;
+    let emi = EmiArchive::parse(&bytes).map_err(emi_error)?;
     let mut archive = Archive { name: stem_of(path).to_string(), family: directory_of(path).to_string(), path, banks: 0 };
-    let bodies: Vec<&[u8]> = emi.payloads(EntryType::Vb).collect();
-    let cue_lists: Vec<&[u8]> = emi.payloads(EntryType::Aux).collect();
-    archive.banks = emi.payloads(EntryType::Vh).count() as u32;
+    let bodies: Vec<&[u8]> = emi.payloads_of(&bytes, TYPE_VAB_BODY).collect();
+    let cue_lists: Vec<&[u8]> = emi.payloads_of(&bytes, TYPE_CUE).collect();
+    archive.banks = emi.payloads_of(&bytes, TYPE_VAB_HEADER).count() as u32;
 
     let mut bank_programs = 0u128;
-    for (number, header) in emi.payloads(EntryType::Vh).enumerate() {
+    for (number, header) in emi.payloads_of(&bytes, TYPE_VAB_HEADER).enumerate() {
         let body = bodies.get(number).copied().unwrap_or(&[]);
         let cues = cue_lists.get(number).copied().unwrap_or(&[]);
         bank_programs |= add_bank(items, &archive, number as u32, header, body, cues, naming)?;
     }
-    for payload in emi.payloads(EntryType::Seq) {
+    for payload in emi.payloads_of(&bytes, TYPE_SEP) {
         add_sequences(items, &archive, payload, bank_programs, naming)?;
     }
     Ok(())
@@ -566,7 +567,7 @@ fn loop_text(vag: &Vag) -> String {
     if !vag.has_loop {
         return String::new();
     }
-    let rate = f64::from(crate::format::VAB_SAMPLE_RATE);
+    let rate = f64::from(VAB_SAMPLE_RATE);
     format!(", loops {} to {}", seconds_text(f64::from(vag.loop_start_frame) / rate), seconds_text(f64::from(vag.loop_end_frame) / rate))
 }
 
@@ -583,7 +584,7 @@ fn add_bank_samples(items: &mut Vec<Item>, at: &BankAt<'_>, vab: &Bank, tones: &
     let BankAt { archive, number, qualifier, label } = *at;
     for vag in vab.vags.iter().filter(|v| !v.is_empty()) {
         let frames = vag.size / BLOCK_BYTES as u32 * BLOCK_SAMPLES as u32;
-        let seconds = f64::from(frames) / f64::from(crate::format::VAB_SAMPLE_RATE);
+        let seconds = f64::from(frames) / f64::from(VAB_SAMPLE_RATE);
         let i = vag.index as usize;
         let named_silent = tones.named[i] && !tones.audible[i];
         let pcm_silent = !named_silent && vag_pcm_silent(body, vag);
@@ -614,7 +615,7 @@ fn add_bank_samples(items: &mut Vec<Item>, at: &BankAt<'_>, vab: &Bank, tones: &
 /// One item per record of the archive's own cue list.
 fn add_bank_cues(items: &mut Vec<Item>, at: &BankAt<'_>, vab: &Bank, usable: &[Tone], tones: &BankTones, body: &[u8], cues: &[u8]) -> Result<()> {
     let BankAt { archive, number, qualifier, label } = *at;
-    for (i, cue) in BankCues::decode(cues).map_err(emi_format::error)?.records().iter().enumerate() {
+    for (i, cue) in BankCues::decode(cues).map_err(emi_error)?.records().iter().enumerate() {
         let raw = cue.encode();
         let mut item = Item::new(MediaType::Bank);
         item.id = format!("bank:{}{qualifier}#cue{i}", archive.name);

@@ -26,7 +26,7 @@ struct AudioTrack {
 /// (`*.STR`) are exposed as 2336-byte sectors; the audio track, when known, is
 /// the pseudo file `CDDA/TRACKnn.RAW` of raw 2352-byte sectors.
 pub struct DiscSource {
-    image: Mutex<Image>,
+    image: Arc<Mutex<Image>>,
     entries: Vec<Entry>,
     raw: bool,
     audio: Option<AudioTrack>,
@@ -84,7 +84,7 @@ impl DiscSource {
     fn from_image(mut image: Image, label: String) -> Result<Self> {
         let raw = image.is_raw();
         let entries = image.entries().map_err(cd_error)?;
-        Ok(Self { image: Mutex::new(image), entries, raw, audio: None, label })
+        Ok(Self { image: Arc::new(Mutex::new(image)), entries, raw, audio: None, label })
     }
 }
 
@@ -112,13 +112,13 @@ impl Blob for SubBlob {
 }
 
 /// One ISO file read through the image's sector table.
-struct FileBlob<'a> {
-    disc: &'a DiscSource,
+struct FileBlob {
+    image: Arc<Mutex<Image>>,
     entry: Entry,
     size: u64,
 }
 
-impl Blob for FileBlob<'_> {
+impl Blob for FileBlob {
     fn len(&self) -> u64 {
         self.size
     }
@@ -128,7 +128,7 @@ impl Blob for FileBlob<'_> {
             return Ok(0);
         }
         let want = buf.len().min((self.size - offset) as usize);
-        let mut image = self.disc.image.lock().map_err(|_| Error::State("disc lock poisoned".into()))?;
+        let mut image = self.image.lock().map_err(|_| Error::State("disc lock poisoned".into()))?;
         image.read_entry_range(&self.entry, offset, &mut buf[..want]).map_err(cd_error)
     }
 }
@@ -144,8 +144,12 @@ impl Source for DiscSource {
     }
 
     fn open<'a>(&'a self, path: &str) -> Result<Arc<dyn Blob + 'a>> {
+        self.open_owned(path).map(|blob| blob as Arc<dyn Blob + 'a>)
+    }
+
+    fn open_owned(&self, path: &str) -> Result<Arc<dyn Blob>> {
         if let Some(audio) = self.audio.as_ref().filter(|a| a.name.eq_ignore_ascii_case(path.trim_start_matches('/'))) {
-            return Ok(Arc::clone(&audio.blob) as Arc<dyn Blob + 'a>);
+            return Ok(Arc::clone(&audio.blob));
         }
         let wanted = path.trim_start_matches('/').replace('\\', "/");
         let entry = self
@@ -162,7 +166,7 @@ impl Source for DiscSource {
             return Err(Error::Unsupported(format!("XA stream needs a raw 2352-byte image: {path}")));
         }
         let size = if xa { entry.sectors() * psx_cd::XA_SECTOR_SIZE as u64 } else { u64::from(entry.size) };
-        Ok(Arc::new(FileBlob { disc: self, entry, size }))
+        Ok(Arc::new(FileBlob { image: Arc::clone(&self.image), entry, size }))
     }
 
     fn describe(&self) -> String {

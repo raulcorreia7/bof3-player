@@ -50,7 +50,6 @@ mod clock;
 pub mod dedup;
 #[cfg(feature = "std")]
 pub mod discover;
-pub mod format;
 pub mod library;
 #[cfg(feature = "names")]
 pub mod names;
@@ -72,3 +71,14 @@ pub use psx_audio::{DiscSource, FolderSource, ReaderBlob};
 
 /// Version of this crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub(crate) fn emi_error(inner: emi::Error) -> Error {
+    match inner {
+        emi::Error::Format(source) => source.into(),
+        other => Error::format(alloc::format!("{other}")),
+    }
+}
+
+pub(crate) fn emi_find<'a>(archive: &emi::Archive, bytes: &'a [u8], file_type: u16, occurrence: usize) -> Result<&'a [u8]> {
+    archive.find_payload(bytes, file_type, occurrence).ok_or_else(|| Error::format(alloc::format!("EMI archive holds no entry of type {file_type} #{occurrence}")))
+}

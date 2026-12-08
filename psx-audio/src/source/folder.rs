@@ -103,6 +103,10 @@ impl Source for FolderSource {
     }
 
     fn open<'a>(&'a self, path: &str) -> Result<Arc<dyn Blob + 'a>> {
+        self.open_owned(path).map(|blob| blob as Arc<dyn Blob + 'a>)
+    }
+
+    fn open_owned(&self, path: &str) -> Result<Arc<dyn Blob>> {
         let real = self.resolve(path)?;
         file_blob(&real)
     }

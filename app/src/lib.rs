@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The player's command line, terminal browser and window over the `bof3player` library.
 
+pub mod browser;
 pub mod cli;
 pub mod deck;
 pub mod discover;

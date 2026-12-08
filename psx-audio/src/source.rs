@@ -108,6 +108,12 @@ pub trait Source: Send + Sync {
     /// Open one file by path (ASCII case-insensitive).
     fn open<'a>(&'a self, path: &str) -> Result<Arc<dyn Blob + 'a>>;
 
+    /// Open one file as an owned `'static` blob.
+    fn open_owned(&self, path: &str) -> Result<Arc<dyn Blob>> {
+        let blob = self.open(path)?;
+        Ok(Arc::new(OwnedBlob(blob.bytes()?.into_owned())))
+    }
+
     /// A short description for diagnostics (`folder /path`, `disc image ...`).
     fn describe(&self) -> String {
         String::from("source")
@@ -120,6 +126,9 @@ impl<S: Source + ?Sized> Source for Box<S> {
     }
     fn open<'a>(&'a self, path: &str) -> Result<Arc<dyn Blob + 'a>> {
         (**self).open(path)
+    }
+    fn open_owned(&self, path: &str) -> Result<Arc<dyn Blob>> {
+        (**self).open_owned(path)
     }
     fn describe(&self) -> String {
         (**self).describe()
@@ -142,6 +151,20 @@ impl Blob for SliceBlob<'_> {
     }
     fn as_slice(&self) -> Option<&[u8]> {
         Some(self.0)
+    }
+}
+
+struct OwnedBlob(Vec<u8>);
+
+impl Blob for OwnedBlob {
+    fn len(&self) -> u64 {
+        self.0.len() as u64
+    }
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize> {
+        SliceBlob(&self.0).read_at(offset, buf)
+    }
+    fn as_slice(&self) -> Option<&[u8]> {
+        Some(&self.0)
     }
 }
 
