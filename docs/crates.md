@@ -84,37 +84,9 @@ sector 16.
 ## psx-machine
 
 Runs a game's own code and records what it tells the GPU and the SPU, so a tool can show
-textures, sprites, sounds and whole frames as the game uses them. It needs no BIOS image. The
-[crate README](../psx-machine/README.md) has the model, the run API and the design choices.
-
-| Module | Contents |
-| --- | --- |
-| `cpu` | R3000A interpreter: MIPS I, delay slots, coprocessor 0 and exceptions |
-| `gte` | the geometry transformation engine: registers and commands |
-| `bus` | RAM and its mirrors, scratchpad, I/O ports, KUSEG/KSEG0/KSEG1 |
-| `irq` | `I_STAT` and `I_MASK` |
-| `gpu` | `GP0`/`GP1`, VRAM, the command log (draws with page, CLUT and UVs, uploads), the rasterizer that draws into VRAM, and the displayed frame as RGBA |
-| `dma` | the seven DMA channels, `DPCR` and `DICR` |
-| `timers` | the NTSC beam, vertical blank and the three root counters |
-| `cdrom` | the CD-ROM controller and its command set |
-| `disc` | raw sectors and tracks from a `psx-cd` image or from memory |
-| `mdec` | the motion decoder: tables, macroblocks, output queue |
-| `memcard` | 128 KB memory card images and the BIOS backup-unit filesystem |
-| `spu` | SPU registers, sound RAM, voice envelopes (`ENVX`, `ENDX`), optional PCM rendering and the key-on log |
-| `exe` | PS-X EXE headers and `SYSTEM.CNF` |
-
-| Part | Reference |
-| --- | --- |
-| CPU | psx-spx "CPU Specifications", "COP0 - Exception Handling"; MIPS I |
-| GTE | psx-spx "Geometry Transformation Engine (GTE)" |
-| Bus | psx-spx "Memory Map", "Interrupts" |
-| GPU | psx-spx "GPU Render Polygon/Line/Rectangle Commands", "GPU Memory Transfer Commands", "GPU Rendering Attributes", "GPU (MISC)", "GPU Texture Caching", "GPU Video Memory (VRAM)", "GPU Display Control Commands", "GPU Status Register", "GPU Timings" |
-| DMA | psx-spx "DMA Channels" |
-| Timers | psx-spx "Timers", "GPU Timings" |
-| CD-ROM | psx-spx "CDROM Controller I/O Ports", "CDROM Controller Command Summary", "CDROM - Response Timings" |
-| MDEC | psx-spx "MDEC I/O Ports", "MDEC Commands", "MDEC Decompression" |
-| SPU | psx-spx "SPU Voice Registers", "SPU Control and Status Register", "SPU Memory Access" |
-| Kernel | psx-spx "BIOS Function Summary", "BIOS Interrupt/Exception Handling", "BIOS Memory Map", "BIOS Patches" |
+textures, sprites, sounds and whole frames as the game uses them. It needs no BIOS image. See the
+[crate README](../psx-machine/README.md) for the hardware model, run API, rasterizer evidence, and
+design choices, and [PROVENANCE.md](PROVENANCE.md#psx-machine) for the `psx-spx` references.
 
 ## psx-formats
 

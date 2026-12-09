@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The patch writer on a synthetic disc: a shorter file replaces its sectors and
 //! its directory record, every sector stays sealed, and a file cannot grow past
 //! its last sector. Whole-disc checks live with the extractor.

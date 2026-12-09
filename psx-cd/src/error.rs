@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The crate's one error type.
 //!
 //! Every operation reports [`Error`]; there is no second error enum.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Disc images: sector layout detection, the ISO9660 file table and file reads.
 //!
 //! An image is a cooked 2048-byte ISO, a raw 2352-byte Mode 1 or Mode 2 image,

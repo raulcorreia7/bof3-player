@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The crate's one error type.
 
 use core::fmt;

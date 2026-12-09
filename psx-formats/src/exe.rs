@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The PS-X EXE header (psx-spx "CDROM File Formats", "PS-X EXE"): a 2 KB header, then the code.
 
 use crate::bytes::u32_le;

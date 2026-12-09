@@ -87,14 +87,8 @@ returns `None`. `names::Names` is a `Naming` that reads the JSON names file
 
 ## Features and threads
 
-| Feature | Default | What it adds |
-| --- | --- | --- |
-| `std` | yes | `FolderSource`, `DiscSource`, `ReaderBlob` and `discover`. |
-| `ogg` | yes | `export::ogg_bytes`, through a bundled libvorbis. Needs a C compiler. |
-| `names` | no | The names file reader, `names::Names`. |
+See `core/Cargo.toml` for feature flags (`std`, `ogg`, `names`, `bundled-names`). With
+`--no-default-features` the crate builds as `no_std + alloc`, and WAV and FLAC export still work.
 
-With `--no-default-features` the crate builds without `std` or Ogg (`no_std` plus `alloc`), and WAV
-and FLAC export still work.
-
-`Library` is `Send + Sync`. A `Player` is `Send`, but use it from one thread at a time. Rendering
-allocates only on the first call after a seek.
+`Library` is `Send + Sync` (enforced by tests in `core/src/lib.rs`). A `Player` is `Send`, but use
+it from one thread at a time. Rendering allocates only on the first call after a seek.

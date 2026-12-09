@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! CUE sheet parsing and CD-DA track extraction.
 //!
 //! A sheet names its `FILE`s, their `TRACK`s and each track's `INDEX` points.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Mode 2 Form 1 sectors: the error detection code (EDC) and the parity that seal them.
 //!
 //! A Form 1 sector is 2352 raw bytes: a 12-byte sync, a 4-byte header (the address), an 8-byte

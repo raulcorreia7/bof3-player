@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Project XML and `disc_lba.json`, the two metadata files an extraction writes.
 //!
 //! The project XML is the flat `mkpsxiso` project shape: one data track, an

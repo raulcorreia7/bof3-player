@@ -82,3 +82,19 @@ pub(crate) fn emi_error(inner: emi::Error) -> Error {
 pub(crate) fn emi_find<'a>(archive: &emi::Archive, bytes: &'a [u8], file_type: u16, occurrence: usize) -> Result<&'a [u8]> {
     archive.find_payload(bytes, file_type, occurrence).ok_or_else(|| Error::format(alloc::format!("EMI archive holds no entry of type {file_type} #{occurrence}")))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_send<T: Send>() {}
+    fn assert_send_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn public_types_send_sync() {
+        assert_send_sync::<Library<'static>>();
+        assert_send_sync::<Catalog>();
+        assert_send_sync::<Item>();
+        assert_send::<Player>();
+    }
+}
