@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! PNG output and input for graphics, over the `png` crate.
 //!
 //! The writers take unfiltered, tightly packed scanlines and return the file

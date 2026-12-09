@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! EMI type-8 cue records: one VAB bank's sound-effect cue table.
 //!
 //! A payload is a whole number of 4-byte records; the loader copies it into one

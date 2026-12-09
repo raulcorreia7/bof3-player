@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Field access in the byte orders the formats use.
 //!
 //! The VAB tables are little-endian and the SEP headers big-endian, so the

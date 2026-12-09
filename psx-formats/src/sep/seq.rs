@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The SEQ file: one sequence with its own header.
 //!
 //! Sony's *File Formats* manual (chapter 4, "SEQ") gives the file as `pQES`, a 32-bit version, the

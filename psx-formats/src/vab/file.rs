@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The standard VAB file: header and body in one file.
 //!
 //! Sony's *File Formats* manual (chapter 4, "VAB") defines the bank as a header (`.vh`) and a body

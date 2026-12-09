@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Type-3 VRAM upload codec.
 //!
 //! A type-3 payload is a sequence of `0x800`-byte chunks; the TOC load

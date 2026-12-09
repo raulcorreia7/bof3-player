@@ -47,8 +47,8 @@ The window takes the same switches as `bof3player`. `--mute` starts with the sou
 The window shows the disc or folder in use. When no game data opens, it says what failed, lists
 the places it tried and opens a chooser. Browse folders, then pick a `.cue` sheet, a disc image or
 a folder of extracted files. Browse does the same at any time, and Change in the export menu picks
-the export folder. You can also type a path in the game data box and press Open. The
-keys are the browser's keys ([Browser keys](#browser-keys)); `?` lists them in the window.
+the export folder. You can also type a path in the game data box and press Open. Press `?` in
+either browser (`bof3player-tui` or `bof3player-gui`) to list all keybindings.
 
 ## Names file
 
@@ -134,35 +134,12 @@ plays of a looping track including the first; the default is 1. FLAC and Ogg mus
 `ARTIST`, `ALBUM`, `TRACKNUMBER`, `LOOPSTART` and `LOOPLENGTH` tags. Without `--loops` they hold
 the intro and one loop, and stop at the loop end.
 
-## Browser keys
+## Exports
 
-| Key | Action |
-| --- | --- |
-| `j`/`k`, arrows, `g`/`G`, `d`/`u` | Move. |
-| `l`/`h`, Right/Left | Open or close a group. |
-| `Enter` | Play, or open a group. |
-| `Space` | Pause or resume. |
-| `[` `]` | Seek 5 s back or forward. |
-| `+` `-` | Change the volume. |
-| `M` | Mute or unmute. |
-| `m` | Toggle looping (on at start). |
-| `n` `N` | Next or previous playable item. |
-| `c` | Play on when an item ends. |
-| `/` | Ranked search. Enter keeps the results, Esc clears them. |
-| `w` | Save the selected item as WAV. `--loops N` plays N times; `--fade SECONDS` shortens the tail. |
-| `e` | Export menu: WAV, FLAC and Ogg Vorbis. `[` `]` set the loop count. |
-| `E` | Choose the folder exports are written into. |
-| `x` | Export the native package (MIDI, VAG or VAB). |
-| `X` | Export the sequence package (music). |
-| `a` | Show all items. Off shows playable items only. |
-| `?`, `q` | Help, quit. |
-
-The now-playing panel shows the position, the item's loop window, left and right level meters
-and a waveform.
-
-`w`, `x` and `X` write into `--export-dir`. The default is `$XDG_MUSIC_DIR/Breath of Fire III` on
+Interactive exports write into `--export-dir` (default: `$XDG_MUSIC_DIR/Breath of Fire III` on
 Linux, `~/Music/Breath of Fire III` on macOS, `%USERPROFILE%\Music\Breath of Fire III` on Windows,
-and `./exports` when no home folder is known. Each write prints its absolute path.
+or `./exports` when no home folder is known). Press `?` in `bof3player-tui` or `bof3player-gui` for
+all browser keybindings.
 
 ## Limits and troubleshooting
 

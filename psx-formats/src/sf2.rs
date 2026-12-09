@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! SoundFont 2 (`.sf2`): the writer for a VAB bank, and the reader that takes a file back to its parts.
 //!
 //! A bank becomes one SoundFont file. Program `p` of the bank is preset `p` of bank 0, with an

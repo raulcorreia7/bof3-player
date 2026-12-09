@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The standard PS1 TIM file, on a synthetic texture and palette.
 
 use std::fs;

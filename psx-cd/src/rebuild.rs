@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! A deterministic cooked ISO9660 image built from a folder of files.
 //!
 //! The image has a primary volume descriptor at sector 16, a terminator at 17,

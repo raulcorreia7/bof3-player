@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The VRAM upload codec, on a synthetic upload.
 //!
 //! The upload is built here from constants.

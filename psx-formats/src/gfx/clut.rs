@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! PSX CLUT (palette) codec.
 //!
 //! A palette payload is raw little-endian PSX color words

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! The two ways a 15-bit colour word becomes 8-bit channels; the retail outputs pin each.
 
 /// The 8-bit channels of a colour word with each 5-bit channel widened by replicating its top bits, so 31 is 255.

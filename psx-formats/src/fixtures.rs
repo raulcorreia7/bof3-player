@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 //! Tiny banks, sequences and sectors for the tests of this crate and the crates built on it.
 //!
 //! Enabled by the `fixtures` feature; this crate's own tests always have it. Every value is
