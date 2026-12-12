@@ -42,6 +42,23 @@ fn polling_a_timer_preserves_vblank_timing_and_device_frames() {
 }
 
 #[test]
+fn a_late_spu_read_keeps_the_next_sample_in_the_next_frame() {
+    let mut bus = psx_machine::Bus::new();
+    bus.spu.set_audio_render(true);
+    // The sixth NTSC VBlank starts at cycle 3,347,707. The next 64-cycle poll
+    // falls on the first sample of frame seven, five cycles later.
+    bus.cycles = 2_781_504;
+    bus.sync();
+    bus.cycles = 3_347_712;
+    bus.read16(0x1F80_1DAE);
+    bus.sync();
+    assert_eq!(bus.spu.last_vblank_pcm().len(), 737 * 2);
+    bus.cycles = 3_913_920;
+    bus.sync();
+    assert_eq!(bus.spu.last_vblank_pcm().len(), 738 * 2);
+}
+
+#[test]
 fn timer_two_interrupts_on_its_target() {
     let mut machine = Machine::new();
     idle(&mut machine, 0);

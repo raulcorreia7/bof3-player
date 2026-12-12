@@ -56,6 +56,12 @@ pub struct Elapsed {
 }
 
 impl Timers {
+    /// Full CPU cycles elapsed at the leading edge of VBlank `frame` (one-based).
+    pub(crate) fn vblank_cycle(frame: u64) -> u64 {
+        let line = u128::from(frame - 1) * u128::from(LINES_PER_FRAME) + u128::from(VBLANK_LINE);
+        (line * u128::from(VIDEO_CYCLES_PER_LINE * CPU_HZ) / u128::from(VIDEO_HZ)) as u64
+    }
+
     /// The current beam line, 0 to 262.
     #[must_use]
     pub fn line(&self) -> u32 {

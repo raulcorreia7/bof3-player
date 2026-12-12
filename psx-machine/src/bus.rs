@@ -206,26 +206,27 @@ impl Bus {
         self.cdrom.sync(self.cycles, &mut self.irq);
     }
 
-    // A counter access can reach VBlank before the next scheduled device update.
+    // A device poll can straddle both VBlank and the next SPU sample.
     fn sync_timers(&mut self) {
-        let elapsed = self.timers.sync(self.cycles, &mut self.irq);
-        self.spu.sync(self.cycles);
-        if elapsed.vblanks > 0 {
-            for _ in 0..elapsed.vblanks {
+        let previous = self.timers.frame;
+        if self.timers.sync(self.cycles, &mut self.irq).vblanks > 0 {
+            let frame = self.timers.frame;
+            for edge in previous + 1..=frame {
+                self.spu.sync(Timers::vblank_cycle(edge));
                 self.gpu.vblank();
                 self.spu.vblank();
             }
-            let frame = self.timers.frame;
             self.gpu.frame = frame;
             self.spu.frame = frame;
             self.cdrom.frame = frame;
         }
+        self.spu.sync(self.cycles);
     }
 
     fn read_io(&mut self, p: u32, width: Width) -> u32 {
         let shift = (p & 3) * 8;
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
-            self.spu.sync(self.cycles);
+            self.sync_timers();
             let offset = p - 0x1F80_1C00;
             return match width {
                 Width::Word => u32::from(self.spu.read(offset)) | (u32::from(self.spu.read(offset + 2)) << 16),
@@ -262,7 +263,7 @@ impl Bus {
             Width::Word => 0xFFFF_FFFF,
         };
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
-            self.spu.sync(self.cycles);
+            self.sync_timers();
             let offset = p - 0x1F80_1C00;
             match width {
                 Width::Word => {
@@ -313,7 +314,7 @@ impl Bus {
                 }
             }
             channel::SPU => {
-                self.spu.sync(self.cycles);
+                self.sync_timers();
                 self.spu.write_ram(&value.to_le_bytes());
             }
             channel::MDEC_IN => self.mdec.write(value),
@@ -327,7 +328,7 @@ impl Bus {
             channel::GPU => self.gpu.read(),
             channel::CDROM => self.cdrom.read_data_word(),
             channel::SPU => {
-                self.spu.sync(self.cycles);
+                self.sync_timers();
                 self.spu.read_word()
             }
             channel::MDEC_OUT => self.mdec.read(),
