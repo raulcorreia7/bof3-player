@@ -18,6 +18,30 @@ fn idle(machine: &mut Machine, instructions: u64) {
 }
 
 #[test]
+fn polling_a_timer_preserves_vblank_timing_and_device_frames() {
+    let mut bus = psx_machine::Bus::new();
+    // First CPU cycle at the start of NTSC lines 240 and 240 + 263.
+    for (frame, line) in [(1, 240_u64), (2, 503)] {
+        let edge = (line * 3413 * 33_868_800).div_ceil(53_693_175);
+        while bus.cycles + 64 < edge {
+            bus.cycles += 64;
+            bus.sync();
+        }
+        bus.cycles = edge - 1;
+        bus.sync();
+        assert_eq!(bus.timers.frame, frame - 1);
+        bus.cycles = edge;
+        if frame == 1 {
+            bus.read32(0x1F80_1100);
+        } else {
+            bus.write32(0x1F80_1100, 0);
+        }
+        assert_eq!(bus.timers.frame, frame);
+        assert_eq!((bus.gpu.frame, bus.spu.frame, bus.cdrom.frame), (frame, frame, frame));
+    }
+}
+
+#[test]
 fn timer_two_interrupts_on_its_target() {
     let mut machine = Machine::new();
     idle(&mut machine, 0);

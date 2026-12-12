@@ -202,6 +202,12 @@ impl Bus {
     /// Brings the timers, the SPU and the CD-ROM controller up to the current cycle and stamps the
     /// frame count on the device logs.
     pub fn sync(&mut self) {
+        self.sync_timers();
+        self.cdrom.sync(self.cycles, &mut self.irq);
+    }
+
+    // A counter access can reach VBlank before the next scheduled device update.
+    fn sync_timers(&mut self) {
         let elapsed = self.timers.sync(self.cycles, &mut self.irq);
         self.spu.sync(self.cycles);
         if elapsed.vblanks > 0 {
@@ -214,7 +220,6 @@ impl Bus {
             self.spu.frame = frame;
             self.cdrom.frame = frame;
         }
-        self.cdrom.sync(self.cycles, &mut self.irq);
     }
 
     fn read_io(&mut self, p: u32, width: Width) -> u32 {
@@ -235,7 +240,7 @@ impl Bus {
             0x1F80_1044 => 0x0000_0005 >> shift,
             0x1F80_1040 => 0xFFFF_FFFF >> shift,
             0x1F80_1100..=0x1F80_112F => {
-                self.timers.sync(self.cycles, &mut self.irq);
+                self.sync_timers();
                 self.timers.read((p & !3) - 0x1F80_1100) >> shift
             }
             0x1F80_1070 => u32::from(self.irq.status()) >> shift,
@@ -276,7 +281,7 @@ impl Bus {
         let value = value << shift;
         match p & !3 {
             0x1F80_1100..=0x1F80_112F => {
-                self.timers.sync(self.cycles, &mut self.irq);
+                self.sync_timers();
                 self.timers.write((p & !3) - 0x1F80_1100, (value & mask) >> shift);
             }
             0x1F80_1070 => self.irq.acknowledge((value | !mask) as u16),
