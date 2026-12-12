@@ -33,6 +33,27 @@ fn extracts_raw_mode2_fixture_byte_exactly() {
 }
 
 #[test]
+fn rejects_iso_file_units_and_interleave_gaps() {
+    // DATA.BIN;1 follows the two 34-byte directory records in sector 22.
+    let at = 22 * 2048 + 2 * 34;
+    for (unit, gap) in [(1, 0), (0, 1), (1, 1)] {
+        let mut bytes = support::fixture(false, false);
+        bytes[at + 26..at + 28].copy_from_slice(&[unit, gap]);
+        let mut image = Image::from_reader(Cursor::new(bytes)).unwrap();
+        assert!(image.entries().unwrap_err().to_string().contains("interleav"));
+    }
+}
+
+#[test]
+fn rejects_missing_padding_after_even_identifier() {
+    let mut bytes = support::fixture(false, false);
+    let at = 22 * 2048 + 2 * 34;
+    bytes[at] -= 1; // End the record immediately after DATA.BIN;1.
+    let mut image = Image::from_reader(Cursor::new(bytes)).unwrap();
+    assert!(image.entries().unwrap_err().to_string().contains("truncated"));
+}
+
+#[test]
 fn lba_table_counts_every_xa_sector() {
     let dir = support::out_dir("lba_table_counts_every_xa_sector");
     let output = dir.join("disc_lba.json");
