@@ -7,6 +7,7 @@ pub mod checksum;
 pub mod cue;
 mod error;
 mod image;
+pub mod inventory;
 mod iso9660;
 pub mod metadata;
 pub mod patch;

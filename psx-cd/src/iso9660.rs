@@ -15,6 +15,8 @@ const EXTENT_BE: usize = 6;
 const SIZE_LE: usize = 10;
 const SIZE_BE: usize = 14;
 const FLAGS: usize = 25;
+const FILE_UNIT_SIZE: usize = 26;
+const INTERLEAVE_GAP_SIZE: usize = 27;
 const NAME_LENGTH: usize = 32;
 const NAME: usize = 33;
 /// Directory flag in the record's flags byte.
@@ -82,6 +84,13 @@ pub(crate) fn parse_record(bytes: &[u8]) -> Result<Option<DirectoryRecord>> {
     if name_end > length {
         return Err(Error::InvalidImage("directory name is truncated"));
     }
+    let system_use = name_end + usize::from(name_len.is_multiple_of(2));
+    if system_use > length {
+        return Err(Error::InvalidImage("ISO9660 directory identifier padding is truncated"));
+    }
+    if bytes[FILE_UNIT_SIZE] != 0 || bytes[INTERLEAVE_GAP_SIZE] != 0 {
+        return Err(Error::InvalidImage("ISO9660 file unit and interleave gaps are unsupported"));
+    }
     let extent = u32::from_le_bytes(bytes[EXTENT_LE..EXTENT_LE + 4].try_into().unwrap());
     let extent_be = u32::from_be_bytes(bytes[EXTENT_BE..EXTENT_BE + 4].try_into().unwrap());
     let size = u32::from_le_bytes(bytes[SIZE_LE..SIZE_LE + 4].try_into().unwrap());
@@ -89,8 +98,6 @@ pub(crate) fn parse_record(bytes: &[u8]) -> Result<Option<DirectoryRecord>> {
     if extent != extent_be || size != size_be {
         return Err(Error::InvalidImage("ISO9660 both-endian fields disagree"));
     }
-    // The identifier is padded to an even length before the system-use area.
-    let system_use = NAME + name_len + usize::from(name_len.is_multiple_of(2));
     let xa = parse_xa_attributes(&bytes[system_use..length]);
     let is_xa = xa.is_some_and(|attributes| {
         let media_type = (attributes.attributes >> 8) as u8;

@@ -41,3 +41,37 @@ fn rebuilds_sorted_top_level_files_to_a_byte_stable_cooked_iso() {
     assert_eq!(fs::read(root.join("out/ALPHA.TXT")).unwrap(), b"hello\n");
     assert_eq!(fs::read(root.join("out/ZETA.BIN")).unwrap(), [0, 1, 255]);
 }
+
+#[test]
+fn two_track_checks_each_span_before_writing() {
+    use psx_cd::inventory::{Owner, Span, TwoTrackInventory};
+
+    let dir = support::out_dir("two_track_checks_each_span_before_writing");
+    let cue = dir.join("fixture.cue");
+    let sheet = b"FILE data.bin BINARY\nTRACK 01 MODE2/2352\nINDEX 01 00:00:00\nFILE audio.bin BINARY\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n";
+    let data = support::fixture(true, false);
+    let audio = [7; psx_cd::RAW_SECTOR_SIZE as usize];
+    fs::write(&cue, sheet).unwrap();
+    fs::write(dir.join("data.bin"), &data).unwrap();
+    fs::write(dir.join("audio.bin"), audio).unwrap();
+    let inventory = TwoTrackInventory::read(&cue, &[]).unwrap();
+    let provide = |span: &Span| {
+        let bytes: &[u8] = match span.owner {
+            Owner::Cue => sheet,
+            Owner::Audio => &audio,
+            _ => &data,
+        };
+        Ok(&bytes[span.bytes.start as usize..span.bytes.end as usize])
+    };
+    let (mut text, mut first, mut second) = (Vec::new(), Vec::new(), Vec::new());
+    rebuild::two_track(&inventory, provide, &mut text, &mut first, &mut second).unwrap();
+    assert_eq!(text, sheet);
+    assert_eq!(first, data);
+    assert_eq!(second, audio);
+
+    let mut rejected = Vec::new();
+    let damaged = |span: &Span| if span.owner == Owner::Audio { Ok(&[0; psx_cd::RAW_SECTOR_SIZE as usize][..]) } else { provide(span) };
+    let error = rebuild::two_track(&inventory, damaged, &mut std::io::sink(), &mut std::io::sink(), &mut rejected).unwrap_err();
+    assert!(error.to_string().contains("digest mismatch at audio byte 0"));
+    assert!(rejected.is_empty());
+}
