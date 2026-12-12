@@ -89,6 +89,7 @@ pub fn write_project(path: &Path, entries: &[Entry], image_name: &str) -> Result
 }
 
 /// Writes `disc_lba.json` with caller-named archive manifests.
+/// `bytes` is the ISO directory size. `length` counts sectors, including XA sectors.
 ///
 /// A file whose extension matches [`ArchiveNaming::extension`] gains a `manifest_path` in
 /// [`ArchiveNaming::manifest`] under its directory. [`ArchiveNaming::default`] maps no archives.
@@ -103,14 +104,13 @@ pub fn write_lba_json_with(path: &Path, entries: &[Entry], raw_root: &Path, extr
             let source_path = extracted_root.join(&entry.path).to_string_lossy().replace('\\', "/");
             let extension = entry.path.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_uppercase();
             let archive_name = entry.path.file_stem().and_then(|value| value.to_str()).unwrap_or("");
-            let sector_size = if entry.is_xa { 2_336 } else { 2_048 };
             LbaRow {
                 archive_name: archive_name.to_owned(),
                 archive_type: extension.clone(),
                 bytes: entry.size,
                 family: family(&entry.path),
                 lba: entry.lba,
-                length: u64::from(entry.size).div_ceil(sector_size),
+                length: entry.sectors(),
                 manifest_path: naming
                     .extension
                     .filter(|archive_extension| extension.eq_ignore_ascii_case(archive_extension))
