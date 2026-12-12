@@ -202,25 +202,31 @@ impl Bus {
     /// Brings the timers, the SPU and the CD-ROM controller up to the current cycle and stamps the
     /// frame count on the device logs.
     pub fn sync(&mut self) {
-        let elapsed = self.timers.sync(self.cycles, &mut self.irq);
-        self.spu.sync(self.cycles);
-        if elapsed.vblanks > 0 {
-            for _ in 0..elapsed.vblanks {
+        self.sync_timers();
+        self.cdrom.sync(self.cycles, &mut self.irq);
+    }
+
+    // A device poll can straddle both VBlank and the next SPU sample.
+    fn sync_timers(&mut self) {
+        let previous = self.timers.frame;
+        if self.timers.sync(self.cycles, &mut self.irq).vblanks > 0 {
+            let frame = self.timers.frame;
+            for edge in previous + 1..=frame {
+                self.spu.sync(Timers::vblank_cycle(edge));
                 self.gpu.vblank();
                 self.spu.vblank();
             }
-            let frame = self.timers.frame;
             self.gpu.frame = frame;
             self.spu.frame = frame;
             self.cdrom.frame = frame;
         }
-        self.cdrom.sync(self.cycles, &mut self.irq);
+        self.spu.sync(self.cycles);
     }
 
     fn read_io(&mut self, p: u32, width: Width) -> u32 {
         let shift = (p & 3) * 8;
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
-            self.spu.sync(self.cycles);
+            self.sync_timers();
             let offset = p - 0x1F80_1C00;
             return match width {
                 Width::Word => u32::from(self.spu.read(offset)) | (u32::from(self.spu.read(offset + 2)) << 16),
@@ -235,7 +241,7 @@ impl Bus {
             0x1F80_1044 => 0x0000_0005 >> shift,
             0x1F80_1040 => 0xFFFF_FFFF >> shift,
             0x1F80_1100..=0x1F80_112F => {
-                self.timers.sync(self.cycles, &mut self.irq);
+                self.sync_timers();
                 self.timers.read((p & !3) - 0x1F80_1100) >> shift
             }
             0x1F80_1070 => u32::from(self.irq.status()) >> shift,
@@ -257,7 +263,7 @@ impl Bus {
             Width::Word => 0xFFFF_FFFF,
         };
         if (0x1F80_1C00..0x1F80_2000).contains(&p) {
-            self.spu.sync(self.cycles);
+            self.sync_timers();
             let offset = p - 0x1F80_1C00;
             match width {
                 Width::Word => {
@@ -276,7 +282,7 @@ impl Bus {
         let value = value << shift;
         match p & !3 {
             0x1F80_1100..=0x1F80_112F => {
-                self.timers.sync(self.cycles, &mut self.irq);
+                self.sync_timers();
                 self.timers.write((p & !3) - 0x1F80_1100, (value & mask) >> shift);
             }
             0x1F80_1070 => self.irq.acknowledge((value | !mask) as u16),
@@ -308,7 +314,7 @@ impl Bus {
                 }
             }
             channel::SPU => {
-                self.spu.sync(self.cycles);
+                self.sync_timers();
                 self.spu.write_ram(&value.to_le_bytes());
             }
             channel::MDEC_IN => self.mdec.write(value),
@@ -322,7 +328,7 @@ impl Bus {
             channel::GPU => self.gpu.read(),
             channel::CDROM => self.cdrom.read_data_word(),
             channel::SPU => {
-                self.spu.sync(self.cycles);
+                self.sync_timers();
                 self.spu.read_word()
             }
             channel::MDEC_OUT => self.mdec.read(),

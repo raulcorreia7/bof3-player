@@ -32,6 +32,8 @@ struct Counter {
 #[derive(Clone, Debug)]
 pub struct Timers {
     counters: [Counter; 3],
+    /// Fraction of a video cycle, in units of 1 / CPU_HZ.
+    video_remainder: u64,
     /// Video cycles into the current line.
     video_fraction: u64,
     line: u32,
@@ -42,7 +44,7 @@ pub struct Timers {
 
 impl Default for Timers {
     fn default() -> Self {
-        Self { counters: [Counter { mode: 1 << 10, ..Counter::default() }; 3], video_fraction: 0, line: 0, last_sync: 0, frame: 0 }
+        Self { counters: [Counter { mode: 1 << 10, ..Counter::default() }; 3], video_remainder: 0, video_fraction: 0, line: 0, last_sync: 0, frame: 0 }
     }
 }
 
@@ -54,6 +56,12 @@ pub struct Elapsed {
 }
 
 impl Timers {
+    /// Full CPU cycles elapsed at the leading edge of VBlank `frame` (one-based).
+    pub(crate) fn vblank_cycle(frame: u64) -> u64 {
+        let line = u128::from(frame - 1) * u128::from(LINES_PER_FRAME) + u128::from(VBLANK_LINE);
+        (line * u128::from(VIDEO_CYCLES_PER_LINE * CPU_HZ) / u128::from(VIDEO_HZ)) as u64
+    }
+
     /// The current beam line, 0 to 262.
     #[must_use]
     pub fn line(&self) -> u32 {
@@ -68,8 +76,10 @@ impl Timers {
         if delta == 0 {
             return elapsed;
         }
-        // The beam: CPU cycles to video cycles, then lines.
-        let video = delta * VIDEO_HZ / CPU_HZ;
+        // Polling a timer between device updates must not slow the beam or the dot clock.
+        let scaled = delta * VIDEO_HZ + self.video_remainder;
+        let video = scaled / CPU_HZ;
+        self.video_remainder = scaled % CPU_HZ;
         let total = self.video_fraction + video;
         let lines = total / VIDEO_CYCLES_PER_LINE;
         self.video_fraction = total % VIDEO_CYCLES_PER_LINE;
