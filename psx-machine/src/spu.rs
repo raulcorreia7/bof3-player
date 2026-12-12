@@ -28,6 +28,8 @@ const MBASE: usize = 0x1A2 / 2;
 const TRANSFER_ADDRESS: usize = 0x1A6 / 2;
 const TRANSFER_FIFO: usize = 0x1A8 / 2;
 const CONTROL: usize = 0x1AA / 2;
+const CDVOL_L: usize = 0x1B0 / 2;
+const CDVOL_R: usize = 0x1B2 / 2;
 const STATUS: usize = 0x1AE / 2;
 const REVERB_START: usize = 0x1C0 / 2;
 const REVERB_END: usize = 0x1FE / 2;
@@ -85,6 +87,9 @@ pub struct Spu {
     last_sync: u64,
     cycle_fraction: u64,
     audio_render: bool,
+    xa: Option<Box<crate::xa::Xa>>,
+    xa_volume: [u8; 4],
+    capture_frames: usize,
     pending_pcm: Vec<i16>,
     last_vblank_pcm: Vec<i16>,
     key_ons: Vec<KeyOn>,
@@ -111,6 +116,9 @@ impl Spu {
             last_sync: 0,
             cycle_fraction: 0,
             audio_render: false,
+            xa: None,
+            xa_volume: [128, 0, 128, 0],
+            capture_frames: 0,
             pending_pcm: Vec::new(),
             last_vblank_pcm: Vec::new(),
             key_ons: Vec::new(),
@@ -159,6 +167,7 @@ impl Spu {
         self.audio_render = enabled;
         self.engine.set_reverb_enabled(enabled && self.regs[CONTROL] & 0x80 != 0);
         if !enabled {
+            self.xa = None;
             self.pending_pcm.clear();
             self.last_vblank_pcm.clear();
         }
@@ -176,6 +185,40 @@ impl Spu {
         &self.last_vblank_pcm
     }
 
+    pub(crate) fn set_xa_output(&mut self, playing: bool, volume: [u8; 4]) {
+        self.xa_volume = volume;
+        if !playing {
+            self.xa = None;
+        }
+    }
+
+    pub(crate) fn push_xa(&mut self, sector: &[u8]) {
+        self.xa.get_or_insert_with(Box::default).push(sector);
+    }
+
+    fn mix_xa(&mut self, start: usize) {
+        let volume = [self.regs[CDVOL_L] as i16, self.regs[CDVOL_R] as i16];
+        let enabled = self.regs[CONTROL] & 1 != 0;
+        let reverb = self.regs[CONTROL] & 4 != 0;
+        for frame in self.pending_pcm[start..].as_chunks_mut::<2>().0 {
+            let input = self.xa.as_mut().map_or([0; 2], |xa| xa.sample(self.xa_volume));
+            // The CD capture rings hold 512 stereo frames before SPU gain.
+            let offset = self.capture_frames % 512 * 2;
+            let ram = self.engine.ram_mut();
+            ram[offset..offset + 2].copy_from_slice(&input[0].to_le_bytes());
+            ram[1024 + offset..1026 + offset].copy_from_slice(&input[1].to_le_bytes());
+            self.capture_frames = self.capture_frames.wrapping_add(1);
+            let mut cd = [0; 2];
+            if enabled {
+                for i in 0..2 {
+                    cd[i] = ((i32::from(input[i]) * i32::from(volume[i])) >> 15).clamp(-32768, 32767) as i16;
+                }
+            }
+            let (left, right) = self.engine.render_cd_frame(cd, reverb);
+            *frame = [left, right];
+        }
+    }
+
     /// Advances the SPU by `samples` 44.1 kHz ticks and updates `ENVX` and `ENDX`.
     pub fn step_samples(&mut self, samples: usize) {
         if samples == 0 {
@@ -184,7 +227,7 @@ impl Spu {
         if self.audio_render {
             let start = self.pending_pcm.len();
             self.pending_pcm.resize(start + samples * 2, 0);
-            self.engine.render(&mut self.pending_pcm[start..]);
+            self.mix_xa(start);
         } else {
             self.engine.step_envelopes(samples);
         }

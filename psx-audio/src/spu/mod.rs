@@ -4,8 +4,8 @@
 //!
 //! Everything here follows the public hardware description in psx-spx
 //! (third_party/references/psx-spx.txt, chapter "Sound Processing Unit (SPU)"). Not modelled:
-//! noise generator, pitch modulation, volume sweep, capture buffers and CD
-//! audio input.
+//! noise generator, pitch modulation, volume sweep and capture buffers. The machine supplies
+//! decoded CD audio and handles its capture buffers.
 
 mod envelope;
 mod gauss;
@@ -455,16 +455,17 @@ impl Spu {
     /// Render interleaved stereo into `out`; a trailing odd sample is left untouched.
     pub fn render(&mut self, out: &mut [i16]) {
         for frame in out.as_chunks_mut::<2>().0 {
-            let (left, right) = self.sample();
+            let (left, right) = self.render_cd_frame([0; 2], false);
             frame[0] = left;
             frame[1] = right;
         }
     }
 
-    /// One 44.1 kHz output frame.
-    fn sample(&mut self) -> (i16, i16) {
-        let (mut dry_left, mut dry_right) = (0i32, 0i32);
-        let (mut send_left, mut send_right) = (0i32, 0i32);
+    /// Render one 44.1 kHz frame with a stereo CD input after CD volume.
+    /// The CD signal joins the voices before main gain and optional reverb.
+    pub fn render_cd_frame(&mut self, cd: [i16; 2], reverb: bool) -> (i16, i16) {
+        let [mut dry_left, mut dry_right] = cd.map(i32::from);
+        let (mut send_left, mut send_right) = if reverb { (dry_left, dry_right) } else { (0, 0) };
         for index in 0..VOICE_COUNT {
             if !self.voices[index].active() {
                 continue;
@@ -494,8 +495,8 @@ impl Spu {
             v.counter += step;
         }
         let (rev_left, rev_right) = self.reverb.process(&mut self.ram, send_left, send_right);
-        let left = ((dry_left + rev_left) * volume_value(self.main_left)) >> FRACTION_BITS;
-        let right = ((dry_right + rev_right) * volume_value(self.main_right)) >> FRACTION_BITS;
+        let left = (i64::from(dry_left + rev_left) * i64::from(volume_value(self.main_left))) >> FRACTION_BITS;
+        let right = (i64::from(dry_right + rev_right) * i64::from(volume_value(self.main_right))) >> FRACTION_BITS;
         (left.clamp(-0x8000, 0x7FFF) as i16, right.clamp(-0x8000, 0x7FFF) as i16)
     }
 }

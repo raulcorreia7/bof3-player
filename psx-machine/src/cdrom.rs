@@ -2,7 +2,7 @@
 //! The CD-ROM controller at 0x1F801800: its four indexed ports, the command set the PsyQ library
 //! uses, the response and interrupt sequence, and sector reads into the data FIFO for the CPU or
 //! DMA channel 3 (psx-spx "CDROM Controller I/O Ports", "CDROM Controller Command Summary",
-//! "CDROM - Response Timings"). CD-DA play and XA audio sectors are tracked but make no sound.
+//! "CDROM - Response Timings"). CD-DA playback is tracked without sound.
 
 use std::collections::VecDeque;
 
@@ -75,6 +75,11 @@ pub struct Cdrom {
     position: u32,
     next_sector_due: u64,
     filter: (u8, u8),
+    pub(crate) xa_sector: Option<Box<[u8; SECTOR_SIZE]>>,
+    pending_volume: [u8; 4],
+    volume: [u8; 4],
+    muted: bool,
+    xa_muted: bool,
     busy_until: u64,
     now: u64,
     /// Commands received, in order.
@@ -116,6 +121,11 @@ impl Cdrom {
             position: 0,
             next_sector_due: 0,
             filter: (0, 0),
+            xa_sector: None,
+            pending_volume: [128, 0, 128, 0],
+            volume: [128, 0, 128, 0],
+            muted: false,
+            xa_muted: false,
             busy_until: 0,
             now: 0,
             commands: Vec::new(),
@@ -128,6 +138,14 @@ impl Cdrom {
     /// Puts a disc in the drive.
     pub fn insert(&mut self, disc: Box<dyn Disc>) {
         self.disc = Some(disc);
+    }
+
+    pub(crate) fn xa_volume(&self) -> [u8; 4] {
+        if self.muted || self.xa_muted { [0; 4] } else { self.volume }
+    }
+
+    pub(crate) fn playing_xa(&self) -> bool {
+        self.activity == Activity::Reading && self.mode & MODE_XA_ADPCM != 0
     }
 
     fn stat(&self) -> u8 {
@@ -189,6 +207,16 @@ impl Cdrom {
                 }
             }
             (2, 1) => self.enable = value & 0x1F,
+            (2, 2) => self.pending_volume[0] = value,
+            (3, 2) => self.pending_volume[1] = value,
+            (1, 3) => self.pending_volume[2] = value,
+            (2, 3) => self.pending_volume[3] = value,
+            (3, 3) => {
+                self.xa_muted = value & 1 != 0;
+                if value & 0x20 != 0 {
+                    self.volume = self.pending_volume;
+                }
+            }
             (3, 0) => {
                 if value & 0x80 != 0 {
                     if self.data.is_empty()
@@ -276,7 +304,10 @@ impl Cdrom {
                 self.respond(FIRST_RESPONSE, 3, vec![self.stat()]);
                 self.respond_later(2, Activity::Idle);
             }
-            0x0B | 0x0C => self.respond(FIRST_RESPONSE, 3, vec![stat]),
+            0x0B | 0x0C => {
+                self.muted = command == 0x0B;
+                self.respond(FIRST_RESPONSE, 3, vec![stat]);
+            }
             0x0D => {
                 self.filter = (parameter(0), parameter(1));
                 self.respond(FIRST_RESPONSE, 3, vec![stat]);
@@ -380,12 +411,42 @@ impl Cdrom {
         let audio = submode & 0x04 != 0 && submode & 0x20 != 0;
         if audio && self.mode & MODE_XA_ADPCM != 0 {
             // Real-time XA audio goes to the SPU, not to the CPU.
-            self.xa_sectors += 1;
+            if self.mode & MODE_XA_FILTER == 0 || self.filter == (sector[16], sector[17]) {
+                self.xa_sectors += 1;
+                self.xa_sector = Some(sector);
+            }
             return;
         }
         if audio && self.mode & MODE_XA_FILTER != 0 {
             return;
         }
         self.pending.push_back(Pending { due: self.now, interrupt: 1, response: vec![self.stat()], sector: Some(sector), finish: None });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cdrom;
+
+    #[test]
+    fn xa_matrix_latches_on_apply_and_survives_mute() {
+        let mut cd = Cdrom::new();
+        cd.write(0, 2, 0);
+        cd.write(2, 0, 0);
+        cd.write(3, 64, 0);
+        cd.write(0, 3, 0);
+        cd.write(1, 0, 0);
+        cd.write(2, 128, 0);
+        assert_eq!(cd.xa_volume(), [128, 0, 128, 0]);
+        cd.write(3, 0x20, 0);
+        assert_eq!(cd.xa_volume(), [0, 64, 0, 128]);
+        cd.write(3, 1, 0);
+        assert_eq!(cd.xa_volume(), [0; 4]);
+        cd.write(3, 0, 0);
+        cd.write(0, 0, 0);
+        cd.write(1, 0x0b, 0);
+        assert_eq!(cd.xa_volume(), [0; 4]);
+        cd.write(1, 0x0c, 0);
+        assert_eq!(cd.xa_volume(), [0, 64, 0, 128]);
     }
 }

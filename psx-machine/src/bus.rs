@@ -203,7 +203,17 @@ impl Bus {
     /// frame count on the device logs.
     pub fn sync(&mut self) {
         self.sync_timers();
+        self.sync_cdrom();
+    }
+
+    fn sync_cdrom(&mut self) {
         self.cdrom.sync(self.cycles, &mut self.irq);
+        if let Some(raw) = self.cdrom.xa_sector.take()
+            && self.spu.audio_render()
+        {
+            self.spu.sync(self.cycles);
+            self.spu.push_xa(&raw[16..]);
+        }
     }
 
     // A device poll can straddle both VBlank and the next SPU sample.
@@ -275,8 +285,12 @@ impl Bus {
             return;
         }
         if (0x1F80_1800..0x1F80_1804).contains(&p) {
+            if self.cdrom.playing_xa() {
+                self.sync_timers();
+            }
             self.cdrom.write(p & 3, value as u8, self.cycles);
-            self.cdrom.sync(self.cycles, &mut self.irq);
+            self.spu.set_xa_output(self.cdrom.playing_xa(), self.cdrom.xa_volume());
+            self.sync_cdrom();
             return;
         }
         let value = value << shift;

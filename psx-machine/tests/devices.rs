@@ -245,3 +245,49 @@ fn mdec_decodes_a_flat_monochrome_block() {
     assert_eq!(output, vec![0x9090_9090; 16]);
     assert_eq!(bus.read32(MDEC_STATUS) >> 29, 0b100);
 }
+
+#[test]
+fn xa_filter_and_spu_cd_input_control_movie_audio() {
+    for (channel, control, expected) in [(1, 0xc001, true), (2, 0xc001, false), (1, 0xc000, false)] {
+        let mut machine = Machine::new();
+        let mut disc = MemoryDisc::from_data(&[0; 2048]);
+        let raw = &mut disc.sectors[0];
+        raw[16..24].copy_from_slice(&[1, 1, 0x64, 1, 1, 1, 0x64, 1]);
+        for group in raw[24..].as_chunks_mut::<128>().0 {
+            group[16..].fill(0xf1);
+        }
+        machine.insert_disc(Box::new(disc));
+        idle(&mut machine, 0);
+        let bus = machine.bus_mut();
+        bus.spu.set_audio_render(true);
+        for address in [0x1F80_1D80, 0x1F80_1D82, 0x1F80_1DB0, 0x1F80_1DB2] {
+            bus.write16(address, 0x3fff);
+        }
+        bus.write16(0x1F80_1DAA, control);
+        for (command, params) in [(0x0d, &[1, channel][..]), (0x0e, &[0xc8][..]), (0x1b, &[][..])] {
+            cd_command(&mut machine, command, params);
+            assert_eq!(cd_wait(&mut machine).0, 3);
+        }
+        let bus = machine.bus_mut();
+        bus.cycles += 230_000;
+        bus.sync();
+        assert_eq!(bus.cdrom.xa_sectors, u64::from(channel == 1));
+        bus.cycles = 530_000;
+        bus.sync();
+        // The capture buffers precede the SPU mixer enable bit.
+        assert_eq!(bus.spu.ram()[..2048].iter().any(|&b| b != 0), channel == 1);
+        let pcm = bus.spu.last_vblank_pcm();
+        assert!(!pcm.is_empty());
+        if expected {
+            assert!(pcm.as_chunks::<2>().0.iter().any(|s| s[0] > 0 && s[1] < 0));
+            cd_command(&mut machine, 0x09, &[]); // Pause disc playback mid-sector.
+            let bus = machine.bus_mut();
+            bus.cycles = 1_700_000;
+            bus.sync();
+            assert!(bus.spu.last_vblank_pcm().iter().all(|&s| s == 0));
+            assert!(bus.spu.ram()[..2048].iter().all(|&b| b == 0));
+        } else {
+            assert!(pcm.iter().all(|&s| s == 0));
+        }
+    }
+}

@@ -45,8 +45,9 @@ frame, headless tests and CI need no GPU.
 
 The SPU drives `psx-audio`'s voice engine as cycles advance so `ENVX` and `ENDX` track hardware
 envelopes, and also logs each key-on and sound RAM upload. `Machine::enable_audio_render(true)`
-captures interleaved stereo 44.1 kHz PCM per vertical blank (`Machine::last_vblank_pcm`); CD-DA and
-XA sectors are counted, not played.
+captures interleaved stereo 44.1 kHz PCM per vertical blank (`Machine::last_vblank_pcm`).
+Four-bit XA streams use file and channel filtering, interpolation to 44.1 kHz, CD gain and
+optional reverb. Eight-bit XA and CD-DA playback remain silent.
 
 Unmapped reads return 0 and unmapped writes are dropped; the machine raises no bus errors. A DMA
 transfer runs to its end the moment it starts; MDEC output waits until the decoder holds the whole

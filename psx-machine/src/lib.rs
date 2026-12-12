@@ -18,6 +18,7 @@ pub mod mdec;
 pub mod memcard;
 pub mod spu;
 pub mod timers;
+mod xa;
 
 pub use bios::{Event, Kernel};
 pub use bus::Bus;
