@@ -1,15 +1,67 @@
 // SPDX-License-Identifier: MIT
-//! A deterministic cooked ISO9660 image built from a folder of files.
+//! Fresh two-track composition and deterministic cooked ISO9660 fixtures.
 //!
-//! The image has a primary volume descriptor at sector 16, a terminator at 17,
+//! The cooked image has a primary volume descriptor at sector 16, a terminator at 17,
 //! a flat root directory at 18 and the sorted files from sector 19 on. It is a
 //! fixture builder: the input is top-level regular files with conservative
 //! names, at most 32 MiB in total.
 
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use crate::error::{Error, Result};
+use crate::inventory::{Owner, Span, TwoTrackInventory};
+use crate::{RAW_SECTOR_SIZE, checksum, cue};
+
+/// Compose a CUE and two raw tracks into empty outputs, in that order.
+///
+/// Use a trusted inventory from [`TwoTrackInventory::read`] with an independent
+/// code map. The provider must fetch only the requested owner's bytes, including
+/// rebuilt code for [`Owner::Regenerate`]. No track files are opened here.
+/// Each span is checked before writing. Discard partial outputs on error.
+pub fn two_track<B: AsRef<[u8]>>(trusted: &TwoTrackInventory, mut provide: impl FnMut(&Span) -> Result<B>, cue_out: &mut dyn Write, data_out: &mut dyn Write, audio_out: &mut dyn Write) -> Result<()> {
+    let mut write_spans = |name: &str, spans: &[Span], output: &mut dyn Write| -> Result<()> {
+        let mut offset = 0;
+        for span in spans {
+            let at = || format!("{name} byte {offset} (LBA {})", offset / RAW_SECTOR_SIZE);
+            if span.bytes.start != offset || span.bytes.is_empty() {
+                return Err(Error::InvalidImageDetail(format!("invalid span at {}", at())));
+            }
+            let source = provide(span).map_err(|error| Error::InvalidImageDetail(format!("{}: {error}", at())))?;
+            let bytes = source.as_ref();
+            if span.owner == Owner::Cue {
+                check_indexes(bytes, trusted)?;
+            }
+            let expected = span.bytes.end - offset;
+            if bytes.len() as u64 != expected {
+                return Err(Error::InvalidImageDetail(format!("{}: expected {expected} bytes, got {}", at(), bytes.len())));
+            }
+            if checksum::sha256_hex(bytes) != span.sha256 {
+                return Err(Error::InvalidImageDetail(format!("digest mismatch at {}", at())));
+            }
+            output.write_all(bytes)?;
+            offset = span.bytes.end;
+        }
+        Ok(())
+    };
+    write_spans("CUE", std::slice::from_ref(&trusted.cue), cue_out)?;
+    write_spans("data", &trusted.data, data_out)?;
+    write_spans("audio", &trusted.audio, audio_out)
+}
+
+fn check_indexes(bytes: &[u8], trusted: &TwoTrackInventory) -> Result<()> {
+    let text = std::str::from_utf8(bytes).map_err(|_| Error::InvalidImage("invalid CUE text"))?;
+    let sheet = cue::parse(text, Path::new("."))?;
+    let [data, audio] = sheet.tracks.as_slice() else { return Err(Error::InvalidImage("expected two CUE tracks")) };
+    let pregap = trusted.audio.iter().take_while(|span| span.owner == Owner::Pregap).count() as u32;
+    for (name, expected, actual) in [("data", 0, data.index01), ("audio", pregap, audio.index01)] {
+        if actual != expected {
+            return Err(Error::InvalidImageDetail(format!("{name} INDEX 01 expected LBA {expected}, got {actual}")));
+        }
+    }
+    Ok(())
+}
 
 const SECTOR_SIZE: usize = 2_048;
 const PVD_SECTOR: usize = 16;
