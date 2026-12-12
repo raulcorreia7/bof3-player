@@ -60,9 +60,14 @@ The MIT-licensed [ps1-tests](https://github.com/JaCzekanski/ps1-tests) suite (re
 checks the model from outside the repository; none of it is committed. `tests/ps1_tests.rs` runs
 the DMA, GTE (`gte/test-all`, 1150 register and command checks) and GPU programs that report
 their own results, and the GPU programs that ship a reference VRAM dump, when `PS1_TESTS_DIR`
-names an unpacked release. The
-MDEC programs' console dumps (`psx.log`) set the dequantization rounding (an arithmetic shift) and
-the 4-bit output rounding, and their 15- and 24-bit frames match the reference VRAM images by eye.
+names an unpacked release.
+
+For MDEC precision beyond the approximate psx-spx formulas, the model uses the fixed-point
+behavior described by [PSYZ's MDEC work](https://github.com/Xeeynamo/psyz/pull/191).
+The [ps1-tests MDEC captures](https://github.com/JaCzekanski/ps1-tests/tree/f727802fead11f1daa7549285548392ef87749cb/mdec)
+check the result independently. The 15-bit register log matches all 1,024 words after the
+8×8 block reorder. The 24-bit sunset frame matches all 115,200 stored words on the 15 bits
+visible in the VRAM image.
 
 psx-spx does not give the GPU's interpolation and line-stepping precision, the x-flip start, how
 an overlapping VRAM copy reads, or exactly when the CLUT cache reloads. These were chosen by

@@ -210,6 +210,27 @@ fn mdec_tables(machine: &mut Machine) {
 }
 
 #[test]
+fn mdec_rounds_colour_at_the_requested_depth() {
+    for (command, expected) in [(0x3000_0006, 0x9B7E_8E9B), (0x3800_0006, 0x4253_4253)] {
+        let mut machine = Machine::new();
+        mdec_tables(&mut machine);
+        let bus = machine.bus_mut();
+        bus.write32(MDEC_DATA, 0x4000_0001);
+        for _ in 0..32 {
+            bus.write32(MDEC_DATA, 0x0202_0202);
+        }
+        // DC levels 32, -40 and 64 give Cr = 8, Cb = -10 and Y = 16.
+        bus.write32(MDEC_DATA, command);
+        bus.write32(MDEC_DATA, 0xFE00_0420);
+        bus.write32(MDEC_DATA, 0xFE00_07D8);
+        for _ in 0..4 {
+            bus.write32(MDEC_DATA, 0xFE00_0440);
+        }
+        assert_eq!(bus.read32(MDEC_DATA), expected);
+    }
+}
+
+#[test]
 fn mdec_decodes_a_flat_monochrome_block() {
     let mut machine = Machine::new();
     mdec_tables(&mut machine);

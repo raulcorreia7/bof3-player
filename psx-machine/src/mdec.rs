@@ -2,9 +2,7 @@
 //! The MDEC: the motion decoder that turns run-length coded DCT blocks into pixels for movies
 //! (psx-spx "MDEC I/O Ports", "MDEC Commands", "MDEC Decompression"). A command decodes as soon as
 //! its last parameter arrives, and its pixels wait in an output queue that has no size limit.
-//! The inverse DCT follows psx-spx's reference decoder, so a pixel can differ from the console's
-//! by a step or two: against the console dumps of the `ps1-tests` MDEC programs, 49 of 64 bytes of
-//! an 8-bit block and 30 of 32 bytes of a 4-bit block match.
+//! The two inverse DCT passes truncate each product and use different accumulator widths.
 
 use std::collections::VecDeque;
 
@@ -163,7 +161,7 @@ impl Mdec {
                     let mut pixels = [[0u8; 3]; 256];
                     for (x0, y0) in [(0, 0), (8, 0), (0, 8), (8, 8)] {
                         let Some(y) = self.block(&mut stream, false) else { return self.finish(out) };
-                        colour(&mut pixels, &y, &cr, &cb, x0, y0, signed);
+                        colour(&mut pixels, &y, &cr, &cb, (x0, y0), depth, signed);
                     }
                     for [r, g, b] in pixels {
                         if depth == Depth::Rgb24 {
@@ -171,7 +169,7 @@ impl Mdec {
                             out.byte(g);
                             out.byte(b);
                         } else {
-                            let pixel = u16::from(r >> 3) | (u16::from(g >> 3) << 5) | (u16::from(b >> 3) << 10);
+                            let pixel = u16::from(r) | (u16::from(g) << 5) | (u16::from(b) << 10);
                             out.half(pixel | bit15);
                         }
                     }
@@ -200,12 +198,18 @@ impl Mdec {
         let q_scale = i32::from(first >> 10);
         let mut k = 0usize;
         let mut halfword = first;
-        let mut value = signed10(halfword) * i32::from(table[0]);
         loop {
+            let level = signed10(halfword);
             if q_scale == 0 {
-                value = signed10(halfword) * 2;
+                coefficients[k] = level * 4;
+            } else {
+                let mut magnitude = level.abs() * i32::from(table[k]);
+                if k != 0 {
+                    let bias = if level < 0 { 7 } else { 4 };
+                    magnitude = (magnitude * q_scale + bias) >> 3;
+                }
+                coefficients[ZAGZIG[k]] = level.signum() * (2 * magnitude - 1).clamp(0, 2047);
             }
-            coefficients[if q_scale > 0 { ZAGZIG[k] } else { k }] = value.clamp(-0x400, 0x3FF);
             // The 64th coefficient completes the block without an end code.
             if k == 63 {
                 break;
@@ -215,21 +219,18 @@ impl Mdec {
             if k > 63 {
                 break;
             }
-            value = (signed10(halfword) * i32::from(table[k]) * q_scale + 4) >> 3;
         }
         Some(self.idct(coefficients))
     }
 
-    /// The inverse DCT of psx-spx "MDEC Decompression": two passes over the scale table, each
-    /// rounded to 13 fraction bits.
     fn idct(&self, block: [i32; 64]) -> [i32; 64] {
         let mut source = block;
         let mut target = [0i32; 64];
-        for _ in 0..2 {
+        for shift in [3, 4] {
             for x in 0..8 {
                 for y in 0..8 {
-                    let sum: i64 = (0..8).map(|z| i64::from(source[y + z * 8]) * i64::from(self.scale[x + z * 8] >> 3)).sum();
-                    target[x + y * 8] = ((sum + 0xFFF) >> 13) as i32;
+                    let sum: i32 = (0..8).map(|z| (source[y + z * 8] * i32::from(self.scale[x + z * 8] >> shift)) >> 7).sum();
+                    target[x + y * 8] = if shift == 3 { wrap(sum >> 4, 13) } else { ((wrap(sum, 17) + 128) >> 8).clamp(-128, 127) };
                 }
             }
             std::mem::swap(&mut source, &mut target);
@@ -239,21 +240,26 @@ impl Mdec {
 }
 
 /// Converts one luma block and the macroblock's chroma into RGB at (`x0`, `y0`).
-fn colour(pixels: &mut [[u8; 3]; 256], y: &[i32; 64], cr: &[i32; 64], cb: &[i32; 64], x0: usize, y0: usize, signed: bool) {
+fn colour(pixels: &mut [[u8; 3]; 256], y: &[i32; 64], cr: &[i32; 64], cb: &[i32; 64], (x0, y0): (usize, usize), depth: Depth, signed: bool) {
+    let (shift, midpoint) = if depth == Depth::Rgb24 { (8, 128) } else { (11, 16) };
     for row in 0..8 {
         for column in 0..8 {
             let chroma = (x0 + column) / 2 + ((y0 + row) / 2) * 8;
-            let (r, b) = (f64::from(cr[chroma]), f64::from(cb[chroma]));
-            let luma = y[column + row * 8];
-            let g = (-0.3437 * b - 0.7143 * r) as i32;
-            let (r, b) = ((1.402 * r) as i32, (1.772 * b) as i32);
-            let channel = |value: i32| {
-                let value = (luma + value).clamp(-128, 127) as u8;
-                if signed { value } else { value ^ 0x80 }
-            };
-            pixels[x0 + column + (y0 + row) * 16] = [channel(r), channel(g), channel(b)];
+            let (r, b) = (cr[chroma], cb[chroma]);
+            let luma = y[column + row * 8] * 256;
+            let green = -88 * b + ((-183 * r) & !31);
+            pixels[x0 + column + (y0 + row) * 16] = [359 * r, green, 454 * b].map(|offset| {
+                let rounded = (wrap(luma + offset, 17) + (1 << (shift - 1))) >> shift;
+                let sample = rounded.clamp(-midpoint, midpoint - 1);
+                if signed { (sample & (2 * midpoint - 1)) as u8 } else { (sample + midpoint) as u8 }
+            });
         }
     }
+}
+
+fn wrap(value: i32, bits: u32) -> i32 {
+    let shift = 32 - bits;
+    (value << shift) >> shift
 }
 
 fn signed10(halfword: u16) -> i32 {
