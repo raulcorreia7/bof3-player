@@ -19,9 +19,9 @@ pub const ISO_SECTOR_SIZE: u64 = 2048;
 /// Bytes in a raw CD sector: sync, header, subheader, user data and checksums.
 pub const RAW_SECTOR_SIZE: u64 = 2352;
 /// Sync pattern (12) plus sector header (4) before a Mode 2 sector's subheader.
-const RAW_HEADER_SIZE: u64 = 16;
+pub(crate) const RAW_HEADER_SIZE: u64 = 16;
 /// Raw sync, header and XA subheader (8) before a Mode 2 Form 1 sector's data.
-const RAW_FORM1_DATA_OFFSET: u64 = 24;
+pub(crate) const RAW_FORM1_DATA_OFFSET: u64 = 24;
 /// The primary volume descriptor sector (ECMA-119 6.2).
 const PVD_SECTOR: u64 = 16;
 /// Root directory record inside the primary volume descriptor.
@@ -155,6 +155,10 @@ impl Image {
     #[must_use]
     pub fn is_raw(&self) -> bool {
         self.layout.size == RAW_SECTOR_SIZE
+    }
+
+    pub(crate) fn is_raw_mode2(&self) -> bool {
+        self.is_raw() && self.layout.data_offset == RAW_FORM1_DATA_OFFSET
     }
 
     /// Reads up to `out.len()` bytes of `entry` at `offset`.
