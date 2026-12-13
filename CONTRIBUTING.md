@@ -6,7 +6,7 @@ Issues and pull requests are welcome. All contributions follow the
 
 ## Set up
 
-Install the tools in the [README requirements](README.md#requirements): Rust 1.100 or later (edition
+Install the tools in the [requirements](docs/build.md#requirements): Rust 1.100 or later (edition
 2024), GNU make, `cargo-deny` and the Linux libraries. Then:
 
 ```sh
