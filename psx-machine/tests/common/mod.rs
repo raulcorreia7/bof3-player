@@ -24,23 +24,11 @@ pub fn srl(rd: u32, rt: u32, sa: u32) -> u32 {
 pub fn sra(rd: u32, rt: u32, sa: u32) -> u32 {
     r(0, rt, rd, sa, 0x03)
 }
-pub fn sllv(rd: u32, rt: u32, rs: u32) -> u32 {
-    r(rs, rt, rd, 0, 0x04)
-}
-pub fn srlv(rd: u32, rt: u32, rs: u32) -> u32 {
-    r(rs, rt, rd, 0, 0x06)
-}
-pub fn srav(rd: u32, rt: u32, rs: u32) -> u32 {
-    r(rs, rt, rd, 0, 0x07)
-}
 pub fn jr(rs: u32) -> u32 {
     r(rs, 0, 0, 0, 0x08)
 }
 pub fn jalr(rd: u32, rs: u32) -> u32 {
     r(rs, 0, rd, 0, 0x09)
-}
-pub fn syscall() -> u32 {
-    0x0C
 }
 pub fn brk() -> u32 {
     0x0D
@@ -48,14 +36,8 @@ pub fn brk() -> u32 {
 pub fn mfhi(rd: u32) -> u32 {
     r(0, 0, rd, 0, 0x10)
 }
-pub fn mthi(rs: u32) -> u32 {
-    r(rs, 0, 0, 0, 0x11)
-}
 pub fn mflo(rd: u32) -> u32 {
     r(0, 0, rd, 0, 0x12)
-}
-pub fn mtlo(rs: u32) -> u32 {
-    r(rs, 0, 0, 0, 0x13)
 }
 pub fn mult(rs: u32, rt: u32) -> u32 {
     r(rs, rt, 0, 0, 0x18)
@@ -99,17 +81,8 @@ pub fn slt(rd: u32, rs: u32, rt: u32) -> u32 {
 pub fn sltu(rd: u32, rs: u32, rt: u32) -> u32 {
     r(rs, rt, rd, 0, 0x2B)
 }
-pub fn bltz(rs: u32, offset: i32) -> u32 {
-    i(1, rs, 0, offset)
-}
-pub fn bgez(rs: u32, offset: i32) -> u32 {
-    i(1, rs, 1, offset)
-}
 pub fn bltzal(rs: u32, offset: i32) -> u32 {
     i(1, rs, 0x10, offset)
-}
-pub fn bgezal(rs: u32, offset: i32) -> u32 {
-    i(1, rs, 0x11, offset)
 }
 pub fn j(target: u32) -> u32 {
     (2 << 26) | ((target >> 2) & 0x03FF_FFFF)
@@ -122,12 +95,6 @@ pub fn beq(rs: u32, rt: u32, offset: i32) -> u32 {
 }
 pub fn bne(rs: u32, rt: u32, offset: i32) -> u32 {
     i(5, rs, rt, offset)
-}
-pub fn blez(rs: u32, offset: i32) -> u32 {
-    i(6, rs, 0, offset)
-}
-pub fn bgtz(rs: u32, offset: i32) -> u32 {
-    i(7, rs, 0, offset)
 }
 pub fn addi(rt: u32, rs: u32, imm: i32) -> u32 {
     i(8, rs, rt, imm)
@@ -162,62 +129,14 @@ pub fn mtc0(rt: u32, rd: u32) -> u32 {
 pub fn rfe() -> u32 {
     0x4200_0010
 }
-pub fn mfc2(rt: u32, rd: u32) -> u32 {
-    (0x12 << 26) | (rt << 16) | (rd << 11)
-}
-pub fn mtc2(rt: u32, rd: u32) -> u32 {
-    (0x12 << 26) | (4 << 21) | (rt << 16) | (rd << 11)
-}
-pub fn cfc2(rt: u32, rd: u32) -> u32 {
-    (0x12 << 26) | (2 << 21) | (rt << 16) | (rd << 11)
-}
-pub fn ctc2(rt: u32, rd: u32) -> u32 {
-    (0x12 << 26) | (6 << 21) | (rt << 16) | (rd << 11)
-}
-pub fn cop2(command: u32) -> u32 {
-    (0x12 << 26) | (1 << 25) | (command & 0x01FF_FFFF)
-}
-pub fn lb(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x20, base, rt, offset)
-}
-pub fn lh(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x21, base, rt, offset)
-}
-pub fn lwl(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x22, base, rt, offset)
-}
 pub fn lw(rt: u32, offset: i32, base: u32) -> u32 {
     i(0x23, base, rt, offset)
-}
-pub fn lbu(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x24, base, rt, offset)
-}
-pub fn lhu(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x25, base, rt, offset)
-}
-pub fn lwr(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x26, base, rt, offset)
-}
-pub fn sb(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x28, base, rt, offset)
 }
 pub fn sh(rt: u32, offset: i32, base: u32) -> u32 {
     i(0x29, base, rt, offset)
 }
-pub fn swl(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x2A, base, rt, offset)
-}
 pub fn sw(rt: u32, offset: i32, base: u32) -> u32 {
     i(0x2B, base, rt, offset)
-}
-pub fn swr(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x2E, base, rt, offset)
-}
-pub fn lwc2(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x32, base, rt, offset)
-}
-pub fn swc2(rt: u32, offset: i32, base: u32) -> u32 {
-    i(0x3A, base, rt, offset)
 }
 
 /// Loads a 32-bit constant into `rt` with `lui` and `ori`.
