@@ -26,7 +26,7 @@ Common:
   bof3player play \"music:BGMOPN#0\"    play one track
 
 Examples:
-  bof3player -i \"Breath of Fire III (USA).cue\" list --type music
+  bof3player -i \"Breath of Fire III (USA).cue\" list --media-type music
   bof3player music --untitled
   bof3player render -o opening.wav \"music:BGMOPN#0\"
 
@@ -62,7 +62,7 @@ enum Command {
     #[command(after_help = "Examples:\n  bof3player doctor\n  bof3player -i \"Breath of Fire III (USA).cue\" doctor")]
     Doctor,
     /// List items
-    #[command(alias = "ls", after_help = "Examples:\n  bof3player list --type music\n  bof3player list --type xa --family BMAG_XA\n  bof3player list --limit 20\n  bof3player list --all")]
+    #[command(alias = "ls", after_help = "Examples:\n  bof3player list --media-type music\n  bof3player list --media-type xa --family BMAG_XA\n  bof3player list --limit 20\n  bof3player list --all")]
     List {
         #[command(flatten)]
         filters: Filters,
@@ -74,7 +74,10 @@ enum Command {
         all: bool,
     },
     /// Ranked search over ids, names, titles and families
-    #[command(alias = "find", after_help = "Examples:\n  bof3player search battle\n  bof3player search --type sample drum\n  bof3player search --playable boss\n  bof3player search --all battle")]
+    #[command(
+        alias = "find",
+        after_help = "Examples:\n  bof3player search battle\n  bof3player search --media-type sample drum\n  bof3player search --playable boss\n  bof3player search --all battle"
+    )]
     Search {
         query: String,
         #[command(flatten)]
@@ -100,7 +103,7 @@ enum Command {
     /// Decode an item to WAV, FLAC, Ogg Vorbis or raw s16le
     #[command(
         alias = "save",
-        after_help = "Examples:\n  bof3player render -o song.wav \"music:BGMOPN#0\"\n  bof3player render --format flac -o song.flac \"music:BGMOPN#0\"\n  bof3player render --format ogg --quality 6 -o song.ogg \"music:BGMOPN#0\"\n  bof3player render --all --out-dir out --type music --format flac\n  bof3player --loops 3 render -o song.flac \"music:BGMOPN#0\"
+        after_help = "Examples:\n  bof3player render -o song.wav \"music:BGMOPN#0\"\n  bof3player render --format flac -o song.flac \"music:BGMOPN#0\"\n  bof3player render --format ogg --quality 6 -o song.ogg \"music:BGMOPN#0\"\n  bof3player render --all --out-dir out --media-type music --format flac\n  bof3player --loops 3 render -o song.flac \"music:BGMOPN#0\"
 FLAC/Ogg music without --loops renders the intro plus one loop and tags it."
     )]
     Render {
@@ -140,7 +143,7 @@ FLAC/Ogg music without --loops renders the intro plus one loop and tags it."
         output: PathBuf,
     },
     /// Render every playable item and classify what has sound
-    #[command(alias = "check", after_help = "Examples:\n  bof3player verify --type sample\n  bof3player verify --seconds 3 --limit 100\n  bof3player verify --type xa")]
+    #[command(alias = "check", after_help = "Examples:\n  bof3player verify --media-type sample\n  bof3player verify --seconds 3 --limit 100\n  bof3player verify --media-type xa")]
     Verify {
         #[command(flatten)]
         filters: Filters,
