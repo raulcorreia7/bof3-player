@@ -47,8 +47,7 @@ through a `Naming` implementation.
    `fix(spu): clamp the reverb sum` or `docs(player): add a render example`.
 3. Run `make check`, then push and open a pull request that describes the behavior and the checks.
 
-Docs, comments and commit messages follow the workspace
-[writing standard](https://github.com/raulcorreia7/bof3/blob/main/docs/standard.md#writing).
+Keep docs, comments and commit messages direct, in present tense, explaining what and why.
 
 ## License
 

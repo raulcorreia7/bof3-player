@@ -13,6 +13,12 @@ ARGS ?=
 CLI_BINS := bof3player bof3player-tui
 GUI_BINS := bof3player-gui
 BINS := $(CLI_BINS) $(GUI_BINS)
+ifeq ($(origin RUSTFLAGS),undefined)
+FAST_LD := $(shell if command -v mold >/dev/null 2>&1; then echo mold; elif command -v lld >/dev/null 2>&1; then echo lld; fi)
+ifneq ($(FAST_LD),)
+export RUSTFLAGS := -C link-arg=-fuse-ld=$(FAST_LD)
+endif
+endif
 
 .PHONY: help setup doctor build build-cli build-gui run-tui run-gui test format lint check clean distclean need-cargo need-deny
 
@@ -35,7 +41,10 @@ doctor: ## List the host tools the targets need and which are missing.
 	  if command -v $$t >/dev/null 2>&1; then printf '  ok       %s\n' $$t; else printf '  MISSING  %s\n' $$t; m=1; fi; done; \
 	  [ $$m = 0 ] || { echo "make: install the missing tools (cargo-deny: make setup)" >&2; exit 1; }
 
-build: build-cli build-gui ## Build every player interface and link them into bin/.
+build: need-cargo ## Build every player interface and link them into bin/.
+	cargo build --release --locked -p bof3player-app --bins
+	@mkdir -p $(BIN_DIR)
+	@for b in $(BINS); do ln -sf "$(RELEASE_DIR)/$$b" "$(BIN_DIR)/$$b"; done
 
 build-cli: need-cargo ## Build bof3player and bof3player-tui and link them into bin/.
 	cargo build --release --locked -p bof3player-app --no-default-features --bin bof3player --bin bof3player-tui

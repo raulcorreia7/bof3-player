@@ -73,7 +73,9 @@ lists the packages per distribution; `make doctor` shows what is missing.
   vulnerability.
 
 Related projects: [bof3-tools](https://github.com/raulcorreia7/bof3-tools) extracts discs and
-assets, and the [bof3 workspace](https://github.com/raulcorreia7/bof3) ties all projects together.
+assets, [bof3-decomp](https://github.com/raulcorreia7/bof3-decomp) is the matching decompilation,
+[bof3-classic](https://github.com/raulcorreia7/bof3-classic) is the classic PC port, and
+[bof3-enhanced](https://github.com/raulcorreia7/bof3-enhanced) is the enhanced PC port.
 
 ## License
 
