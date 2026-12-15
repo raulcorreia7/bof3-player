@@ -1,7 +1,37 @@
 # Agent guide
 
-bof3-player plays *Breath of Fire III* (PlayStation) audio from the user's own disc image. Read [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+bof3-player plays *Breath of Fire III* (PlayStation) audio from the user's own disc image. It is a
+Cargo workspace with three binaries in `app/` (`bof3player`, `bof3player-tui`, `bof3player-gui`),
+the `bof3player` library in `core/`, the `emi` container reader, and four game-agnostic PlayStation
+crates (`psx-audio`, `psx-cd`, `psx-formats`, `psx-machine`) that
+[bof3-tools](https://github.com/raulcorreia7/bof3-tools) also depends on. Read
+[README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Run `make build` and invoke `bin/bof3player*` (not `cargo run`). Run `make check` before committing.
-- Never add game data, extracted assets, or game text. Tests use constants, generated fixtures, or `target/tmp/<test>`.
-- Keep commits, docs, and comments direct, in present tense, explaining what and why.
+## Build and check
+
+Run from this folder. `make build` links `bin/bof3player`, `bin/bof3player-tui`, and
+`bin/bof3player-gui` (`make build-cli` and `make build-gui` build subsets); run those binaries, not
+`cargo run`. Run the gate before every report; CI runs the same checks:
+
+```sh
+make check
+```
+
+`make check` verifies `cargo fmt --all --check`, Clippy with warnings denied, `cargo deny check`,
+`python3 tools/check-layers.py`, workspace tests (`--all-features`), and a `--no-default-features`
+check on the `no_std` crates (`psx-formats`, `emi`, `psx-audio`, `bof3player`). All tests use
+synthetic fixtures and require no retail disc.
+
+## Rules
+
+- Commit no game data, disc images, extracted assets, or game text. Tests use constants, generated
+  fixtures, or `target/tmp/<test>`. Only `data/bof3-names.json` carries sourced track names.
+- Keep `psx-*` crates game-agnostic (`tools/check-layers.py` enforces layer boundaries) and follow
+  the clean-room rule in [docs/PROVENANCE.md](docs/PROVENANCE.md): implement hardware behavior from
+  `psx-spx` and independent tests, never emulator source.
+- Never amend, force-push, or rewrite history.
+
+## Writing
+
+Docs, comments, commit messages, and pull requests use present tense, describe what and why instead
+of how, and keep prose direct.

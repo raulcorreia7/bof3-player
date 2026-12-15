@@ -5,7 +5,7 @@ import pathlib
 import subprocess
 import sys
 
-APPS = {"bof3player-app", "bof3", "bof3-editor", "bof3-studio"}
+APPS = {"bof3player-app", "bof3", "bof3-editor"}
 UI = {"gpui", "ratatui", "cpal"}
 SPDX = "SPDX-License-Identifier: MIT"
 
