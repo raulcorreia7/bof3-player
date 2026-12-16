@@ -109,16 +109,16 @@ command is a search query: `bof3player battle` plays the best match.
 
 ```sh
 bin/bof3player -i "Breath of Fire III (USA).cue" doctor
-bin/bof3player -i "Breath of Fire III (USA).cue" list --type music
+bin/bof3player -i "Breath of Fire III (USA).cue" list --media-type music
 bin/bof3player search "music"
 bin/bof3player play music:ITEM#0 --loops 1
 bin/bof3player render music:ITEM#0 --format flac -o opening.flac
-bin/bof3player render --all --out-dir out/ --type music --format flac
+bin/bof3player render --all --out-dir out/ --media-type music --format flac
 bin/bof3player export midi music:ITEM#0 -o opening.mid
-bin/bof3player verify --type sample --seconds 5
+bin/bof3player verify --media-type sample --seconds 5
 ```
 
-`ITEM` is a placeholder. Use an id from `bof3player list --type music`.
+`ITEM` is a placeholder. Use an id from `bof3player list --media-type music`.
 
 ## Render formats
 

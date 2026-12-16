@@ -16,10 +16,11 @@ by Capcom. *Breath of Fire* is Capcom's trademark.
 1. Download `bof3player-linux-x86_64.tar.gz` or `bof3player-linux-aarch64.tar.gz` from
    [Releases](https://github.com/raulcorreia7/bof3-player/releases) and check it with
    `sha256sum -c`. Each archive holds all three tools and the track names file.
-2. Open the desktop player and pick your disc:
+2. Open the desktop player and pick your disc (use `bin/bof3player*` when building from source with
+   `make build`):
 
    ```sh
-   bin/bof3player-gui
+   ./bof3player-gui
    ```
 
 Pick the tool you like:
@@ -30,9 +31,9 @@ Pick the tool you like:
 - `bof3player`: the command line, for scripts and batch export.
 
 ```sh
-bin/bof3player -i "Breath of Fire III (USA).cue" doctor
-bin/bof3player -i "Breath of Fire III (USA).cue" list --type music
-bin/bof3player -i "Breath of Fire III (USA).cue" render --format flac -o song.flac "music:BGMOPN#0"
+./bof3player -i "Breath of Fire III (USA).cue" doctor
+./bof3player -i "Breath of Fire III (USA).cue" list --media-type music
+./bof3player -i "Breath of Fire III (USA).cue" render --format flac -o song.flac "music:BGMOPN#0"
 ```
 
 `-i` takes a `.cue` sheet, a raw `.bin` or `.iso`, or a folder extracted with `bof3 disc extract`

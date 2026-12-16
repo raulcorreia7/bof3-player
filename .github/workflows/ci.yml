@@ -1,6 +1,6 @@
 name: CI
 
-# Format, lint, test, minimum Rust version, dependency and release build checks.
+# Format, lint, test, minimum Rust version and dependency checks (packaging runs in release.yml).
 
 on:
   pull_request:
@@ -96,7 +96,7 @@ jobs:
           persist-credentials: false
       # Docs-only pull requests skip the build steps.
       - name: Install Linux dependencies
-        if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
+        if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
       # Docs-only pull requests skip the build steps.
       - name: Install Linux dependencies
-        if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
+        if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
