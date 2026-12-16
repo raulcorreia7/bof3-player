@@ -1,6 +1,6 @@
 # bof3-player
 
-[![CI](https://github.com/raulcorreia7/bof3-player/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/raulcorreia7/bof3-player/actions/workflows/ci.yml)
+[![Release](https://github.com/raulcorreia7/bof3-player/actions/workflows/release.yml/badge.svg)](https://github.com/raulcorreia7/bof3-player/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Listen to the music, sound effects, XA streams and CD audio of *Breath of Fire III* (US,
