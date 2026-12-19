@@ -66,6 +66,7 @@ lists the packages per distribution; `make doctor` shows what is missing.
 - [Player](docs/player.md): every command, switch and keyboard shortcut, the render formats, and the
   track names file.
 - [Build and test](docs/build.md): requirements, build options and checks.
+- [CI runners](docs/ci.md): self-hosted runners, fork fallback and release targets.
 - [Crates](docs/crates.md): the PlayStation and EMI library crates.
 - [Rust API](docs/rust-api.md): how to embed the player in a Rust program.
 - [SPU model](docs/spu-model.md): how the sound chip model decodes, interpolates and shapes each voice.
