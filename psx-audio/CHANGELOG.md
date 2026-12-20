@@ -3,6 +3,10 @@
 All notable changes to `psx-audio` are recorded here. The crate follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.6 - 2026-12-20
+
+Synchronized release with the workspace; no changes to this crate.
+
 ## Unreleased
 
 - Added `Spu::render_cd_frame` to mix a stereo CD input with voices before main gain and optional reverb.

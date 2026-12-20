@@ -18,11 +18,11 @@ license = "MIT"
 repository = "https://github.com/raulcorreia7/bof3-player"
 
 [workspace.dependencies]
-bof3player = { path = "core", version = "0.1.5", default-features = false }
-emi = { path = "emi", version = "0.1.5", default-features = false }
-psx-audio = { path = "psx-audio", version = "0.1.5", default-features = false }
-psx-cd = { path = "psx-cd", version = "0.1.5" }
-psx-formats = { path = "psx-formats", version = "0.1.5", default-features = false }
+bof3player = { path = "core", version = "0.1.6", default-features = false }
+emi = { path = "emi", version = "0.1.6", default-features = false }
+psx-audio = { path = "psx-audio", version = "0.1.6", default-features = false }
+psx-cd = { path = "psx-cd", version = "0.1.6" }
+psx-formats = { path = "psx-formats", version = "0.1.6", default-features = false }
 clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 claxon = "0.4.3"
 cpal = "0.18.2"

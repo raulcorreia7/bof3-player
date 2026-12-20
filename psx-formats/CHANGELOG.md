@@ -3,6 +3,10 @@
 All notable changes to `psx-formats` are recorded here. The crate follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.6 - 2026-12-20
+
+Synchronized release with the workspace; no changes to this crate.
+
 ## Unreleased
 
 - gfx: `upload` converts a type-3 upload to a TIM and back; `vram::Placement` and the

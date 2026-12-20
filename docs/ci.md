@@ -5,9 +5,9 @@ runners are only a fallback for untrusted fork pull requests.
 
 ## Runner policy
 
-- Trusted runs (`push`, `workflow_dispatch`, reusable `workflow_call`) use
-  `vars.SELF_HOSTED_LINUX_RUNNER`; an unset variable skips the job instead of falling back silently
-  to GitHub-hosted.
+- CI runs on `pull_request` labeled `ci` or `full-ci`, on `workflow_dispatch`, and through reusable
+  `workflow_call` (used by `release.yml`). Trusted runs use `vars.SELF_HOSTED_LINUX_RUNNER`; an
+  unset variable skips the job instead of falling back silently to GitHub-hosted.
 - Pull requests from forks run on `ubuntu-24.04` and never reach a self-hosted runner.
 - Third-party actions stay pinned to a full commit SHA.
 

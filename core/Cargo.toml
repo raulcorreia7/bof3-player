@@ -1,7 +1,7 @@
 [package]
 name = "bof3player"
 description = "Breath of Fire III player and audio library: soundbanks, sequences, XA and CD-DA through an SPU-accurate voice engine"
-version = "0.1.5"
+version = "0.1.6"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["playstation", "audio", "psx", "spu", "vab"]
 categories = ["multimedia::audio", "game-development", "no-std"]
-include = ["src/**", "README.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md"]
+include = ["src/**", "README.md", "LICENSE", "CHANGELOG.md"]
 publish = false
 
 [features]

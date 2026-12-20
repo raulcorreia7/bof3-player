@@ -4,6 +4,10 @@ All notable changes to `bof3player` are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) and is distributed as a repository,
 not through a package registry.
 
+## 0.1.6 - 2026-12-20
+
+Synchronized release with the workspace; no changes to this crate.
+
 ## 0.1.3
 
 - Added `bof3player::render` (`render`, `render_item`, `RenderStyle`): render items to files without the `cli` feature.
