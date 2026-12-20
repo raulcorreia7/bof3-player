@@ -1,13 +1,15 @@
 # CI runners
 
-CI runs on self-hosted Linux x64 runners selected through repository variables. GitHub-hosted
-runners are only a fallback for untrusted fork pull requests.
+CI prefers self-hosted Linux x64 runners selected through repository variables and falls back to
+GitHub-hosted runners when a variable is unset. GitHub-hosted runners also handle untrusted fork
+pull requests, which never reach a self-hosted runner.
 
 ## Runner policy
 
 - CI runs on `pull_request` labeled `ci` or `full-ci`, on `workflow_dispatch`, and through reusable
-  `workflow_call` (used by `release.yml`). Trusted runs use `vars.SELF_HOSTED_LINUX_RUNNER`; an
-  unset variable skips the job instead of falling back silently to GitHub-hosted.
+  `workflow_call` (used by `release.yml`). Repository-owner runs use `vars.SELF_HOSTED_LINUX_RUNNER`
+  when set and otherwise fall back to `ubuntu-24.04`; arm64 release builds use
+  `vars.SELF_HOSTED_LINUX_ARM64_RUNNER` or `ubuntu-24.04-arm`.
 - Pull requests from forks run on `ubuntu-24.04` and never reach a self-hosted runner.
 - Third-party actions stay pinned to a full commit SHA.
 
@@ -24,6 +26,7 @@ version is exercised as before.
 
 ## Release targets
 
-`release.yml` builds `linux-x86_64` on `SELF_HOSTED_LINUX_RUNNER` and `linux-aarch64` on
-`SELF_HOSTED_LINUX_ARM64_RUNNER`. The draft release job runs only when both variables are configured
-and both builds succeed.
+`release.yml` builds `linux-x86_64` on `SELF_HOSTED_LINUX_RUNNER` or `ubuntu-24.04` and
+`linux-aarch64` on `SELF_HOSTED_LINUX_ARM64_RUNNER` or `ubuntu-24.04-arm`. The draft release job
+runs on `v*` tags or the nightly schedule after CI and both builds succeed; it is not gated on the
+runner variables because each build falls back to GitHub-hosted when its variable is empty.
