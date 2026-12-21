@@ -41,9 +41,25 @@ lto = "thin"
 [profile.dev]
 debug = "line-tables-only"
 
+# `"*"` covers only non-workspace crates, so the workspace libraries are named.
 [profile.dev.package."*"]
 opt-level = 2
 debug = 0
+
+[profile.dev.package.bof3player]
+opt-level = 2
+
+[profile.dev.package.emi]
+opt-level = 2
+
+[profile.dev.package.psx-audio]
+opt-level = 2
+
+[profile.dev.package.psx-cd]
+opt-level = 2
+
+[profile.dev.package.psx-formats]
+opt-level = 2
 
 # The interpreter runs millions of instructions per test; unoptimized it is too slow to boot.
 [profile.dev.package.psx-machine]

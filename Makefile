@@ -19,6 +19,12 @@ ifneq ($(FAST_LD),)
 export RUSTFLAGS := -C link-arg=-fuse-ld=$(FAST_LD)
 endif
 endif
+SCCACHE := $(shell command -v sccache 2>/dev/null || true)
+ifneq ($(SCCACHE),)
+export RUSTC_WRAPPER ?= $(SCCACHE)
+endif
+NEXTEST := $(shell command -v cargo-nextest 2>/dev/null || true)
+TEST_RUN := $(if $(NEXTEST),cargo nextest run,cargo test)
 
 .PHONY: help setup doctor build build-cli build-gui run-tui run-gui test format lint check clean distclean need-cargo need-deny
 
@@ -63,7 +69,11 @@ run-gui: build-gui ## Build, then run bin/bof3player-gui; pass ARGS='...'.
 	$(BIN_DIR)/bof3player-gui $(ARGS)
 
 test: need-cargo ## Run the workspace tests with every feature.
-	cargo test --workspace --all-features --locked
+	$(TEST_RUN) --workspace --all-features --locked
+ifeq ($(NEXTEST),)
+else
+	cargo test --workspace --all-features --doc --locked
+endif
 
 format: need-cargo ## Format with cargo fmt; CHECK=1 only verifies.
 	cargo fmt --all $(if $(filter 1,$(CHECK)),--check)
