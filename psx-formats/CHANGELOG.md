@@ -1,13 +1,11 @@
 # Changelog
 
-All notable changes to `psx-formats` are recorded here. The crate follows
-[Semantic Versioning](https://semver.org/).
+All notable changes to `psx-formats` are documented here. The crate follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.6 - 2026-12-20
+## [Unreleased]
 
-Synchronized release with the workspace; no changes to this crate.
-
-## Unreleased
+### Added
 
 - gfx: `upload` converts a type-3 upload to a TIM and back; `vram::Placement` and the
   `Descriptor` placement methods (`x`, `y`, `load_argument`, `moved`).
@@ -15,13 +13,21 @@ Synchronized release with the workspace; no changes to this crate.
 - SEP: `sep::seq` reads and writes SEQ files; `Package::check` and `Package::validate`.
 - Errors: `SepRule`, `SeqFile`, `VabFile`, `VabSamplesPastBody`.
 
-## 0.1.2
+## [0.1.6] - 2026-12-20
+
+### Changed
+
+- Synchronized release with the workspace; no changes to this crate.
+
+## [0.1.2]
+
+### Changed
 
 - Maintenance release.
 
-## 0.1.0
+## [0.1.0]
 
-First release, as its own crate.
+First release as its own crate.
 
 - ADPCM: the 16-byte SPU block and the CD-ROM XA predictor, block and stream
   decoders, and an encoder.

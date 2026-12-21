@@ -1,19 +1,25 @@
 # Changelog
 
-All notable changes to `psx-cd` are recorded here. The crate follows
-[Semantic Versioning](https://semver.org/).
+All notable changes to `psx-cd` are documented here. The crate follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.6 - 2026-12-20
+## [Unreleased]
 
-Synchronized release with the workspace; no changes to this crate.
+## [0.1.6] - 2026-12-20
 
-## 0.1.2
+### Changed
+
+- Synchronized release with the workspace; no changes to this crate.
+
+## [0.1.2]
+
+### Changed
 
 - Maintenance release.
 
-## 0.1.0
+## [0.1.0]
 
-First release, as its own crate.
+First release as its own crate.
 
 - Images: cooked 2048-byte ISO9660 and raw 2352-byte Mode 1/Mode 2 images,
   opened from a path, a CUE sheet or any `Read + Seek` source.

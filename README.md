@@ -17,8 +17,9 @@ by Capcom. *Breath of Fire* is Capcom's trademark.
 ## Gamers
 
 1. Download `bof3player-linux-x86_64.tar.gz` or `bof3player-linux-aarch64.tar.gz` from
-   [Releases](https://github.com/raulcorreia7/bof3-player/releases) and check it with
-   `sha256sum -c`. Each archive holds all three tools and the track names file.
+   [Releases](https://github.com/raulcorreia7/bof3-player/releases) and verify it with
+   `sha256sum --check --ignore-missing SHA256SUMS.txt` or the adjacent `.sha256` file. Each
+   archive holds all three tools and the track names file.
 2. Open the desktop player and pick your disc (use `bin/bof3player*` when building from source with
    `make build`):
 
