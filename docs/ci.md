@@ -8,14 +8,14 @@ pull requests, which never reach a self-hosted runner.
 
 - CI runs on `pull_request` labeled `ci` or `full-ci`, on `workflow_dispatch`, and through reusable
   `workflow_call` (used by `release.yml`). Repository-owner runs use `vars.SELF_HOSTED_LINUX_RUNNER`
-  when set and otherwise fall back to `ubuntu-24.04`; arm64 release builds use
-  `vars.SELF_HOSTED_LINUX_ARM64_RUNNER` or `ubuntu-24.04-arm`.
-- Pull requests from forks run on `ubuntu-24.04` and never reach a self-hosted runner.
+  when set and otherwise fall back to `ubuntu-26.04`. Linux ARM64 is not released.
+- Pull requests from forks run on `ubuntu-26.04` and never reach a self-hosted runner; release
+  builds stay on Ubuntu 24.04 for the SteamOS/Steam Deck glibc baseline.
 - Third-party actions stay pinned to a full commit SHA.
 
 ## Self-hosted environment
 
-The self-hosted Linux x64 image provides a preinstalled Rust 1.100 toolchain with `rustfmt`,
+The self-hosted Linux x64 image provides a preinstalled Rust 1.100.1 toolchain with `rustfmt`,
 `clippy` and `cargo-deny`, plus the system audio, Wayland, X11/XCB and Vulkan development libraries.
 Workflows skip `apt-get`, `Swatinem/rust-cache`, `rustup` stable updates and the `cargo-deny` action
 on `runner.environment == 'self-hosted'`; the hygiene job runs `cargo deny check` directly.
@@ -26,8 +26,8 @@ version is exercised as before.
 
 ## Release targets
 
-`release.yml` builds `linux-x86_64` on `SELF_HOSTED_LINUX_RUNNER` or `ubuntu-24.04` and
-`linux-aarch64` on `SELF_HOSTED_LINUX_ARM64_RUNNER` or `ubuntu-24.04-arm`. The draft release job
-runs on `v*` tags after CI and both builds succeed; it is not gated on the runner variables
-because each build falls back to GitHub-hosted when its variable is empty. Release notes come
-from the matching `CHANGELOG.md` section, and every release publishes `SHA256SUMS.txt`.
+`release.yml` builds `linux-x86_64` on `SELF_HOSTED_LINUX_RUNNER` or `ubuntu-24.04`. The draft
+release job runs on `v*` tags after CI and the Linux build succeed; it is not gated on the runner
+variable because the build falls back to GitHub-hosted when the variable is empty. Linux ARM64 is
+not released. Release notes come from the matching `CHANGELOG.md` section, and every release
+publishes `SHA256SUMS.txt`.
