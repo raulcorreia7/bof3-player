@@ -135,5 +135,5 @@ if let Ok(archive) = Archive::parse(bytes) {
 `Archive::parse` and the payload reads work on bytes and need no `std`; the `std` feature adds
 `Archive::open`, `read_entry`, extraction and entry naming.
 
-Every crate is MIT licensed and carries its own `LICENSE`. Every source file has an
-`SPDX-License-Identifier: MIT` header.
+Every crate is licensed under MITNC-1.0 and carries its own `LICENSE`. Source files currently
+carry `SPDX-License-Identifier: MIT` headers.
