@@ -18,6 +18,11 @@ allow = [
     "NCSA",
 ]
 
+[licenses.private]
+# First-party workspace crates are publish = false and use LicenseRef-MITNC-1.0,
+# which cargo-deny rejects as non-SPDX. Third-party crates stay checked above.
+ignore = true
+
 # Unmaintained crates that the optional `gui` feature (gpui) pulls in. None is a vulnerability
 # report. Remove an entry when gpui drops the crate.
 [advisories]
