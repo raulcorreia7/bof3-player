@@ -7,6 +7,19 @@ version and release together.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-23
+
+### Added
+
+- Multi-platform release builds for Linux (`x86_64`), Windows (`x86_64`), and macOS (`arm64`) in
+  `.github/workflows/release.yml`, with `SHA256SUMS.txt` verification across all three archives.
+
+### Fixed
+
+- Added `[licenses.private] ignore = true` in `deny.toml` so `cargo-deny` ignores the non-SPDX
+  `LicenseRef-MITNC-1.0` identifier on first-party `publish = false` workspace crates while
+  continuing to check third-party dependencies.
+
 ### Removed
 
 - Retired the moving `nightly` tag and scheduled nightly release. Versioned releases publish
