@@ -38,8 +38,14 @@ sha2 = "0.11.3"
 strip = true
 lto = "thin"
 
+[profile.release.build-override]
+debug = false
+
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.dev.build-override]
+debug = false
 
 # `"*"` covers only non-workspace crates, so the workspace libraries are named.
 [profile.dev.package."*"]
