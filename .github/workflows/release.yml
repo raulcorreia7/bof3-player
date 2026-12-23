@@ -17,25 +17,47 @@ env:
 
 jobs:
   build:
-    runs-on: ${{ (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER) || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ${{ (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER) || 'ubuntu-24.04' }}
+            archive: tar.gz
+            ext: ''
+          - platform: windows-x86_64
+            os: windows-latest
+            archive: zip
+            ext: .exe
+          - platform: macos-arm64
+            os: macos-latest
+            archive: tar.gz
+            ext: ''
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      PLATFORM: linux-x86_64
+      PLATFORM: ${{ matrix.platform }}
+      ARCHIVE: ${{ matrix.archive }}
+      EXE_EXT: ${{ matrix.ext }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Linux dependencies
-        if: runner.environment != 'self-hosted'
+        if: runner.os == 'Linux' && runner.environment != 'self-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
-      - name: Install Rust
+      - name: Update Rust stable toolchain
         if: runner.environment != 'self-hosted'
-        run: rustup update stable && rustup default stable
+        shell: bash
+        run: rustup update stable --no-self-update && rustup default stable
       - if: runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: ${{ matrix.platform }}
       - name: Build all tools
+        shell: bash
         run: cargo build --release --locked -p bof3player-app --bin bof3player --bin bof3player-tui --bin bof3player-gui
       - name: Package
         shell: bash
@@ -44,16 +66,25 @@ jobs:
           name="bof3player-${PLATFORM}"
           mkdir -p "$name/data" dist
           for tool in bof3player bof3player-tui bof3player-gui; do
-            cp "target/release/${tool}" "$name/"
+            cp "target/release/${tool}${EXE_EXT}" "$name/"
           done
           cp data/bof3-names.json "$name/data/"
           cp README.md LICENSE "$name/"
-          tar -czf "dist/${name}.tar.gz" "$name"
+          out="${name}.${ARCHIVE}"
+          if [ "$ARCHIVE" = "zip" ]; then
+            7z a -tzip "dist/${out}" "$name" > /dev/null
+          else
+            tar -czf "dist/${out}" "$name"
+          fi
           cd dist
-          sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256"
+          if command -v sha256sum > /dev/null 2>&1; then
+            sha256sum "$out" > "${out}.sha256"
+          else
+            shasum -a 256 "$out" > "${out}.sha256"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-x86_64
+          name: ${{ matrix.platform }}
           path: dist/*
           if-no-files-found: error
 
@@ -109,11 +140,20 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Build checksum manifest
+      - name: Verify archives and build checksum manifest
         working-directory: dist
         run: |
           set -euo pipefail
-          sha256sum bof3player-linux-*.tar.gz > SHA256SUMS.txt
+          for expected in \
+            bof3player-linux-x86_64.tar.gz \
+            bof3player-windows-x86_64.zip \
+            bof3player-macos-arm64.tar.gz; do
+            if [ ! -f "$expected" ]; then
+              echo "Missing expected release archive: $expected" >&2
+              exit 1
+            fi
+          done
+          sha256sum bof3player-*.tar.gz bof3player-*.zip > SHA256SUMS.txt
           sha256sum --check --ignore-missing SHA256SUMS.txt
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
