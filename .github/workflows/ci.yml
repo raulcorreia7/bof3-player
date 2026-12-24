@@ -139,6 +139,17 @@ jobs:
         with:
           persist-credentials: false
       # Docs-only pull requests skip the build steps.
+      - name: Configure self-hosted Cargo cache (no-default)
+        if: needs.changes.outputs.code == 'true' && runner.environment == 'self-hosted'
+        run: |
+          if [ -d /cache ]; then
+            mkdir -p /cache/cargo-target/bof3-player-nodefault
+            echo "CARGO_TARGET_DIR=/cache/cargo-target/bof3-player-nodefault" >> "$GITHUB_ENV"
+          fi
+          if command -v sccache >/dev/null 2>&1; then
+            echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+            echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
+          fi
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check without default features
@@ -183,6 +194,17 @@ jobs:
       - name: Install Rust components
         if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         run: rustup update stable && rustup default stable && rustup component add clippy
+      - name: Configure self-hosted Cargo cache
+        if: needs.changes.outputs.code == 'true' && runner.environment == 'self-hosted'
+        run: |
+          if [ -d /cache ]; then
+            mkdir -p /cache/cargo-target/bof3-player
+            echo "CARGO_TARGET_DIR=/cache/cargo-target/bof3-player" >> "$GITHUB_ENV"
+          fi
+          if command -v sccache >/dev/null 2>&1; then
+            echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+            echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
+          fi
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Clippy
@@ -229,6 +251,17 @@ jobs:
           msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
           rustup toolchain install "$msrv" --profile minimal
           echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - name: Configure self-hosted Cargo cache (MSRV)
+        if: needs.changes.outputs.code == 'true' && runner.environment == 'self-hosted'
+        run: |
+          if [ -d /cache ]; then
+            mkdir -p /cache/cargo-target/bof3-player-msrv
+            echo "CARGO_TARGET_DIR=/cache/cargo-target/bof3-player-msrv" >> "$GITHUB_ENV"
+          fi
+          if command -v sccache >/dev/null 2>&1; then
+            echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+            echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
+          fi
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: needs.changes.outputs.code == 'true'
