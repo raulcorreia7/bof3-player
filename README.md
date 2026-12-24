@@ -3,8 +3,8 @@
 [![Release](https://github.com/raulcorreia7/bof3-player/actions/workflows/release.yml/badge.svg)](https://github.com/raulcorreia7/bof3-player/actions/workflows/release.yml)
 [![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue.svg)](LICENSE)
 
-**BOF3 projects:** [Workspace](https://github.com/raulcorreia7/bof3) · [Decompilation](https://github.com/raulcorreia7/bof3-decomp) · [Classic](https://github.com/raulcorreia7/bof3-classic) · [Enhanced](https://github.com/raulcorreia7/bof3-enhanced) · [Downloads](https://github.com/raulcorreia7/bof3-downloads)
-[Tools](https://github.com/raulcorreia7/bof3-tools) · [Player](https://github.com/raulcorreia7/bof3-player) · [Studio](https://github.com/raulcorreia7/bof3-studio) · [Mod packs](https://github.com/raulcorreia7/bof3-modpacks) · [Mod releases](https://github.com/raulcorreia7/bof3-mods) · [OpenBOF](https://github.com/raulcorreia7/openbof3) · [Wiki](https://github.com/raulcorreia7/bof3-wiki) · [Status](https://github.com/raulcorreia7/bof3-status) · [Remaster toolkit](https://github.com/raulcorreia7/bof3/tree/main/remaster-assets)
+**BOF3 projects:** [Decompilation](https://github.com/raulcorreia7/bof3-decomp) · [Classic](https://github.com/raulcorreia7/bof3-classic) · [Enhanced](https://github.com/raulcorreia7/bof3-enhanced) · [Downloads](https://github.com/raulcorreia7/bof3-downloads)
+[Tools](https://github.com/raulcorreia7/bof3-tools) · [Player](https://github.com/raulcorreia7/bof3-player) · [Studio](https://github.com/raulcorreia7/bof3-studio) · [Mod packs](https://github.com/raulcorreia7/bof3-modpacks) · [Mod releases](https://github.com/raulcorreia7/bof3-mods) · [OpenBOF](https://github.com/raulcorreia7/openbof3) · [Wiki](https://github.com/raulcorreia7/bof3-wiki) · [Status](https://github.com/raulcorreia7/bof3-status)
 
 Listen to the music, sound effects, XA streams and CD audio of *Breath of Fire III* (US,
 PlayStation) straight from your own disc, and export any track to WAV, FLAC or Ogg Vorbis. The
@@ -14,14 +14,16 @@ sound comes from a model of the PlayStation SPU sound chip.
 tracks), or use a folder extracted from it. This is a fan project, not affiliated with or endorsed
 by Capcom. *Breath of Fire* is Capcom's trademark.
 
-## Gamers
+## Quick start
 
-1. Download `bof3player-linux-x86_64.tar.gz` or `bof3player-linux-aarch64.tar.gz` from
-   [Releases](https://github.com/raulcorreia7/bof3-player/releases) and verify it with
-   `sha256sum --check --ignore-missing SHA256SUMS.txt` or the adjacent `.sha256` file. Each
-   archive holds all three tools and the track names file.
-2. Open the desktop player and pick your disc (use `bin/bof3player*` when building from source with
-   `make build`):
+1. Download the archive for your system from
+   [Releases](https://github.com/raulcorreia7/bof3-player/releases/latest):
+   `bof3player-linux-x86_64.tar.gz`, `bof3player-macos-arm64.tar.gz` or
+   `bof3player-windows-x86_64.zip`. To verify it, run
+   `sha256sum --check --ignore-missing SHA256SUMS.txt` or check the adjacent `.sha256` file.
+2. Extract it. Each archive holds all three tools and the track names file.
+3. Open the desktop player and pick your disc (use `bin/bof3player*` when building from source
+   with `make build`):
 
    ```sh
    ./bof3player-gui

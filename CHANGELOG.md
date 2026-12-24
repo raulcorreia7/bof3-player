@@ -7,6 +7,12 @@ version and release together.
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the `README.md` quick start to the Linux x86-64, macOS Apple Silicon and Windows x86-64
+  archives that releases now ship, and removed the links to the private workspace and its remaster
+  toolkit from the project header.
+
 ## [0.1.7] - 2026-12-23
 
 ### Added
