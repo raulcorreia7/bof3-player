@@ -36,14 +36,7 @@ jobs:
             && github.actor == github.repository_owner)
         )
       }}
-    runs-on: >-
-      ${{
-        (github.event_name == 'pull_request'
-          && github.event.pull_request.head.repo.full_name != github.repository)
-        && 'ubuntu-26.04'
-        || (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER)
-        || 'ubuntu-26.04'
-      }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -80,14 +73,7 @@ jobs:
             && github.actor == github.repository_owner)
         )
       }}
-    runs-on: >-
-      ${{
-        (github.event_name == 'pull_request'
-          && github.event.pull_request.head.repo.full_name != github.repository)
-        && 'ubuntu-26.04'
-        || (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER)
-        || 'ubuntu-26.04'
-      }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,7 +116,9 @@ jobs:
         (github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name != github.repository)
         && 'ubuntu-26.04'
-        || (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER)
+        || (github.actor == github.repository_owner
+          && vars.USE_GITHUB_HOSTED_RUNNERS != 'true'
+          && vars.SELF_HOSTED_LINUX_RUNNER)
         || 'ubuntu-26.04'
       }}
     timeout-minutes: 20
@@ -150,6 +138,7 @@ jobs:
             echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
             echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
           fi
+          echo "CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}" >> "$GITHUB_ENV"
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check without default features
@@ -177,7 +166,9 @@ jobs:
         (github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name != github.repository)
         && matrix.os
-        || (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER)
+        || (github.actor == github.repository_owner
+          && vars.USE_GITHUB_HOSTED_RUNNERS != 'true'
+          && vars.SELF_HOSTED_LINUX_RUNNER)
         || 'ubuntu-26.04'
       }}
     timeout-minutes: 60
@@ -205,6 +196,7 @@ jobs:
             echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
             echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
           fi
+          echo "CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}" >> "$GITHUB_ENV"
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Clippy
@@ -231,7 +223,9 @@ jobs:
         (github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name != github.repository)
         && 'ubuntu-26.04'
-        || (github.actor == github.repository_owner && vars.SELF_HOSTED_LINUX_RUNNER)
+        || (github.actor == github.repository_owner
+          && vars.USE_GITHUB_HOSTED_RUNNERS != 'true'
+          && vars.SELF_HOSTED_LINUX_RUNNER)
         || 'ubuntu-26.04'
       }}
     timeout-minutes: 40
@@ -262,6 +256,7 @@ jobs:
             echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
             echo "SCCACHE_DIR=/cache/sccache" >> "$GITHUB_ENV"
           fi
+          echo "CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}" >> "$GITHUB_ENV"
       - if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: needs.changes.outputs.code == 'true'
