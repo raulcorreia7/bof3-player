@@ -181,7 +181,23 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev mold
+      - name: Configure fast linker
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          fast_ld=""
+          for ld in wild mold lld; do
+            if printf 'int main(void){return 0;}\n' | ${CC:-cc} -x c - -fuse-ld="$ld" -o /dev/null 2>/dev/null; then
+              fast_ld="-C link-arg=-fuse-ld=$ld"
+              break
+            elif [ "$ld" = wild ] && printf 'int main(void){return 0;}\n' | ${CC:-cc} -x c - --ld-path=wild -o /dev/null 2>/dev/null; then
+              fast_ld="-C link-arg=--ld-path=wild"
+              break
+            fi
+          done
+          if [ -n "$fast_ld" ]; then
+            echo "RUSTFLAGS=${RUSTFLAGS:+$RUSTFLAGS }$fast_ld" >> "$GITHUB_ENV"
+          fi
       - name: Install Rust components
         if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         run: rustup update stable && rustup default stable && rustup component add clippy
@@ -238,7 +254,23 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.environment != 'self-hosted'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev mold
+      - name: Configure fast linker
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          fast_ld=""
+          for ld in wild mold lld; do
+            if printf 'int main(void){return 0;}\n' | ${CC:-cc} -x c - -fuse-ld="$ld" -o /dev/null 2>/dev/null; then
+              fast_ld="-C link-arg=-fuse-ld=$ld"
+              break
+            elif [ "$ld" = wild ] && printf 'int main(void){return 0;}\n' | ${CC:-cc} -x c - --ld-path=wild -o /dev/null 2>/dev/null; then
+              fast_ld="-C link-arg=--ld-path=wild"
+              break
+            fi
+          done
+          if [ -n "$fast_ld" ]; then
+            echo "RUSTFLAGS=${RUSTFLAGS:+$RUSTFLAGS }$fast_ld" >> "$GITHUB_ENV"
+          fi
       - name: Install the minimum supported Rust version
         if: needs.changes.outputs.code == 'true'
         run: |
