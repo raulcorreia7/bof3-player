@@ -66,8 +66,7 @@
   `cargo deny check`, `python3 tools/check-layers.py`, workspace tests with
   `--all-features`, and `--no-default-features` for `psx-formats`, `emi`, `psx-audio`,
   and `bof3player`) plus `cargo build --release` and `cargo test --release`.
-- Group related edits into one consolidated pull request. Route visual, UI, and
-  adversarial QA through Astra.
+- Group related edits into one consolidated pull request. Use independent visual and adversarial QA.
 - Public privacy boundary: never commit or name retail game data, disc images, local
   filesystem paths, home directories, or private repositories and runner names.
 - Author commits naturally as the repository owner. Use no AI co-author trailers, no em
