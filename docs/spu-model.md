@@ -53,7 +53,7 @@ Filter coefficients:
 | 3 | 98 | −55 |
 | 4 | 122 | −60 |
 
-Reserved shifts 13–15 decode as shift 9; reserved filters 5–15 use zero coefficients. On hardware, ADPCM predictor and Gaussian sample history continue across loop jumps instead of resetting at the loop-start block.
+Reserved shifts 13-15 decode as shift 9; reserved filters 5-15 use zero coefficients. On hardware, ADPCM predictor and Gaussian sample history continue across loop jumps instead of resetting at the loop-start block.
 
 ## Gaussian interpolation
 
@@ -66,7 +66,7 @@ out += (gauss[0x100 + i] * old)    >> 15;
 out += (gauss[0x000 + i] * new)    >> 15;
 ```
 
-The interpolation index is pitch-counter bits 4–11; bits 12 and above select the decoded source sample. Steps above `0x4000` clamp to `0x4000` after optional pitch modulation, so high pitches may skip decoded samples while using the same four-point window.
+The interpolation index is pitch-counter bits 4-11; bits 12 and above select the decoded source sample. Steps above `0x4000` clamp to `0x4000` after optional pitch modulation, so high pitches may skip decoded samples while using the same four-point window.
 
 ## ADSR envelope
 
