@@ -1,5 +1,5 @@
 # bof3-player front door: cargo wrapped in the verbs every bof3 project shares. Needs GNU make and cargo.
-# Cargo writes to target/; set CARGO_TARGET_DIR to move it. Release binaries are linked into bin/.
+# Cargo writes to target/; set CARGO_TARGET_DIR to move it. Release binaries are linked (or copied on Windows) into bin/.
 
 SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -13,6 +13,11 @@ ARGS ?=
 CLI_BINS := bof3player bof3player-tui
 GUI_BINS := bof3player-gui
 BINS := $(CLI_BINS) $(GUI_BINS)
+ifeq ($(OS),Windows_NT)
+EXE := .exe
+COPY_BIN = cp -f "$(RELEASE_DIR)/$$b$(EXE)" "$(BIN_DIR)/$$b$(EXE)"
+else
+EXE :=
 ifeq ($(origin RUSTFLAGS),undefined)
 UNAME_S := $(shell uname -s 2>/dev/null || echo unknown)
 ifeq ($(UNAME_S),Linux)
@@ -33,6 +38,8 @@ endif
 endif
 endif
 endif
+COPY_BIN = ln -sf "$(RELEASE_DIR)/$$b$(EXE)" "$(BIN_DIR)/$$b$(EXE)"
+endif
 SCCACHE := $(shell command -v sccache 2>/dev/null || true)
 ifneq ($(SCCACHE),)
 export RUSTC_WRAPPER ?= $(SCCACHE)
@@ -43,8 +50,9 @@ export CARGO_BUILD_JOBS ?= $(JOBS)
 endif
 NEXTEST := $(shell command -v cargo-nextest 2>/dev/null || true)
 TEST_RUN := $(if $(NEXTEST),cargo nextest run,cargo test)
+BLAZE := $(shell command -v blaze 2>/dev/null || true)
 
-.PHONY: help setup doctor build build-cli build-gui run-tui run-gui test format lint check clean distclean need-cargo need-deny
+.PHONY: help setup doctor dev build build-cli build-gui run-tui run-gui test format format-check lint check-fast check clean distclean need-cargo need-deny
 
 help: ## List the targets (default).
 	@echo "bof3-player: the player, its library and the PlayStation crates (cargo)"
@@ -65,26 +73,29 @@ doctor: ## List the host tools the targets need and which are missing.
 	  if command -v $$t >/dev/null 2>&1; then printf '  ok       %s\n' $$t; else printf '  MISSING  %s\n' $$t; m=1; fi; done; \
 	  [ $$m = 0 ] || { echo "make: install the missing tools (cargo-deny: make setup)" >&2; exit 1; }
 
-build: need-cargo ## Build every player interface and link them into bin/.
+dev: need-cargo ## Fast workspace check (blaze check if available, else cargo check).
+	$(if $(BLAZE),blaze check,cargo check --workspace --all-features --all-targets --locked)
+
+build: need-cargo ## Build every player interface and place them in bin/.
 	cargo build --release --locked -p bof3player-app --bins
 	@mkdir -p $(BIN_DIR)
-	@for b in $(BINS); do ln -sf "$(RELEASE_DIR)/$$b" "$(BIN_DIR)/$$b"; done
+	@for b in $(BINS); do $(COPY_BIN); done
 
-build-cli: need-cargo ## Build bof3player and bof3player-tui and link them into bin/.
+build-cli: need-cargo ## Build bof3player and bof3player-tui and place them in bin/.
 	cargo build --release --locked -p bof3player-app --no-default-features --bin bof3player --bin bof3player-tui
 	@mkdir -p $(BIN_DIR)
-	@for b in $(CLI_BINS); do ln -sf "$(RELEASE_DIR)/$$b" "$(BIN_DIR)/$$b"; done
+	@for b in $(CLI_BINS); do $(COPY_BIN); done
 
-build-gui: need-cargo ## Build bof3player-gui and link it into bin/.
+build-gui: need-cargo ## Build bof3player-gui and place it in bin/.
 	cargo build --release --locked -p bof3player-app --bin bof3player-gui
 	@mkdir -p $(BIN_DIR)
-	@for b in $(GUI_BINS); do ln -sf "$(RELEASE_DIR)/$$b" "$(BIN_DIR)/$$b"; done
+	@for b in $(GUI_BINS); do $(COPY_BIN); done
 
 run-tui: build-cli ## Build, then run bin/bof3player-tui; pass ARGS='...'.
-	$(BIN_DIR)/bof3player-tui $(ARGS)
+	$(BIN_DIR)/bof3player-tui$(EXE) $(ARGS)
 
 run-gui: build-gui ## Build, then run bin/bof3player-gui; pass ARGS='...'.
-	$(BIN_DIR)/bof3player-gui $(ARGS)
+	$(BIN_DIR)/bof3player-gui$(EXE) $(ARGS)
 
 test: need-cargo ## Run the workspace tests with every feature.
 	$(TEST_RUN) --workspace --all-features --locked
@@ -96,9 +107,17 @@ endif
 format: need-cargo ## Format with cargo fmt; CHECK=1 only verifies.
 	cargo fmt --all $(if $(filter 1,$(CHECK)),--check)
 
+format-check: ## Check formatting with cargo fmt without writing files.
+	$(MAKE) format CHECK=1
+
 lint: need-deny ## Run clippy with warnings denied, cargo deny and the repository checks.
 	cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
 	cargo deny check
+	python3 tools/check-layers.py
+
+check-fast: ## Fast gate: format check, workspace check, and layer check.
+	$(MAKE) format CHECK=1
+	$(MAKE) dev
 	python3 tools/check-layers.py
 
 check: ## The full gate: format check, lint and test, and a no-default-features check.
@@ -107,8 +126,8 @@ check: ## The full gate: format check, lint and test, and a no-default-features 
 	$(MAKE) test
 	cargo check -p psx-formats -p emi -p psx-audio -p bof3player --no-default-features --locked
 
-clean: ## Remove the bin/ links and the release build.
-	@for b in $(BINS); do rm -f "$(BIN_DIR)/$$b"; done
+clean: ## Remove the bin/ entries and the release build.
+	@for b in $(BINS); do rm -f "$(BIN_DIR)/$$b$(EXE)"; done
 	@rmdir $(BIN_DIR) 2>/dev/null || true
 	cargo clean --release
 
