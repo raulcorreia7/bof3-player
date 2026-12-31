@@ -46,11 +46,17 @@ Pick the tool you like:
 ([bof3-tools](https://github.com/raulcorreia7/bof3-tools)). Without `-i`, the TUI and GUI open a
 file chooser. Next: [commands, switches and shortcuts](docs/player.md).
 
+## Previews
+
+- [BOF3 Previews workbench](https://raulcorreia7.github.io/bof3-previews/): live before/after previews for the BOF3 ports, tools, and assets.
+- No preview image is committed in this repository.
+
 ## Developers
 
 ```sh
 git clone https://github.com/raulcorreia7/bof3-player.git
 cd bof3-player
+make setup   # fetch locked dependencies and install cargo-deny when missing
 make build   # links bof3player, bof3player-tui and bof3player-gui into bin/
 make check   # format, Clippy, cargo deny, layer check, tests
 ```
