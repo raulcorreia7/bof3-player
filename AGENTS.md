@@ -39,3 +39,13 @@ game-agnostic PlayStation crates (`psx-audio`, `psx-cd`, `psx-formats`, `psx-mac
 - Keep docs, comments, commits, and PRs in present tense with sentence-case headings and one fact
   per home. Use zero em dashes, zero en dashes, zero spaced double-hyphens, and zero AI co-author
   trailers. Never amend, force-push, or rewrite history.
+
+## Previewing changes and PR previews
+
+Player UI, overlay, screenshot, or other visual changes use the shared
+[bof3-previews](https://github.com/raulcorreia7/bof3-previews) workbench. Add media under
+`public/previews/` and describe the track in `public/previews/site.json` and
+`public/previews/catalog.json` (`schema: 1`, `share.summary`, `share.og`, and declarative `repro`
+steps). Preview changes stay pure data with zero code edits to the workbench. Link the live
+preview track and reproduction steps in the pull request, and keep tests synthetic with no retail
+game data, local paths, or private repository or runner names.
