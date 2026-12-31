@@ -29,6 +29,8 @@
 - Prefer Rust standard-library and existing workspace crates, then library-first
   solutions and native tools (`rg`, `fd`, `ast-grep`, `cargo`, `blaze`, `mold`/`lld`).
   Avoid standalone wrapper scripts when `Makefile` or Cargo targets suffice.
+- Follow BurntSushi/Oxide Rust idioms: clear ownership, minimal `unsafe`, `clippy`,
+  `cargo deny`, and `cargo nextest` where available.
 - Prefer explicit CLI flags and subcommands over new environment variables when adding
   configuration.
 - Commit no game data, disc images, extracted assets, or game text. Tests use synthetic
@@ -49,10 +51,10 @@
 - In `bof3-previews`, run `make preview` for the local gallery and
   `make preview-pr PR=<N>` to inspect a pull request bundle. Link the live track and
   reproduction steps in the pull request.
-- Preview MP4s are 6-12 second full-arc clips: Before lead-in, During effect and impact,
-  then After with reaction and settle, `<= 8 MB`, `+faststart` H.264/AAC with real
-  `--audio-out` audio. Pair them with lossless WebP stills and 2x crops and zero
-  redundant GIFs.
+- Preview MP4s are 6-12 second full-arc clips at `>= 1280x720`: Before lead-in, During
+  effect and impact, then After with reaction and settle, `<= 8 MB`, `+faststart`
+  H.264/AAC with real `--audio-out` audio. Pair them with lossless WebP stills and 2x
+  crops and zero redundant GIFs.
 
 ## Worktrees, gates, privacy, and commits
 
