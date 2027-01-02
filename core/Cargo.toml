@@ -15,7 +15,7 @@ publish = false
 [features]
 default = ["std", "ogg"]
 # File, folder and disc-image access through psx-audio, and extraction through emi.
-std = ["psx-audio/std", "emi/std", "dep:thiserror"]
+std = ["psx-audio/std", "emi/std", "dep:thiserror", "thiserror?/std"]
 # Ogg Vorbis export through psx-audio.
 ogg = ["std", "psx-audio/ogg"]
 # The names file reader (JSON through `serde`).

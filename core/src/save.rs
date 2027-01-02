@@ -177,7 +177,7 @@ pub struct Save {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Creating the output folder failed.
-    #[error("{path}: {source}")]
+    #[error("{}: {source}", path.display())]
     Io {
         /// Output folder path.
         path: PathBuf,

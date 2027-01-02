@@ -22,7 +22,7 @@ pub enum Error {
     #[error("{0}")]
     Io(#[from] std::io::Error),
     /// Audio file or export format error with path context.
-    #[error("{path}: {detail}")]
+    #[error("{}: {detail}", path.display())]
     File {
         /// Offending file path.
         path: PathBuf,
