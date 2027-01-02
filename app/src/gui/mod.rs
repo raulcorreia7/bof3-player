@@ -418,7 +418,11 @@ impl Gui {
         let keystroke = &event.keystroke;
         let command = keystroke.modifiers.control || keystroke.modifiers.platform;
         let name = key_name(keystroke);
-        let action = if name.len() == 1 { shortcut(char::from(name.as_bytes()[0]), command) } else { None };
+        // Keep the platform copy chord separate from the terminal interrupt.
+        if keystroke.modifiers.platform && name == "c" {
+            return;
+        }
+        let action = name.parse::<char>().ok().and_then(|key| shortcut(key, command));
         if command && action == Some(Shortcut::Quit) {
             cx.quit();
         } else if let Some(field) = self.editing {
