@@ -167,6 +167,6 @@ impl Palette {
                 pixels.extend_from_slice(&word_to_rgba(self.words[index]));
             }
         }
-        super::png::rgba_png(width, height, &pixels)
+        super::png::rgba(width, height, &pixels)
     }
 }

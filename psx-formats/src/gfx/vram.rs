@@ -220,7 +220,7 @@ impl Plane {
     /// (`0x0000` black to `0xffff` white).
     pub fn png(&self) -> Vec<u8> {
         let samples: Vec<u8> = self.words.iter().flat_map(|word| word.to_be_bytes()).collect();
-        png::gray16_png(VRAM_WIDTH as u32, VRAM_HEIGHT as u32, &samples)
+        png::gray16(VRAM_WIDTH as u32, VRAM_HEIGHT as u32, &samples)
     }
 
     /// Writes the plane as a 16-bit grayscale PNG, one sample per VRAM word

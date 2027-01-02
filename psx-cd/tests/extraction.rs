@@ -5,15 +5,16 @@ use psx_cd::{Image, metadata};
 use std::fs;
 use std::io::Cursor;
 
-fn assert_extracts_fixture(raw: bool, test: &str) {
+fn assert_extracts_fixture(raw: bool, test: &str) -> std::path::PathBuf {
     let dir = support::out_dir(test);
     let root = dir;
     let image_path = root.join(if raw { "fixture.bin" } else { "fixture.iso" });
     fs::write(&image_path, support::fixture(raw, false)).unwrap();
     let paths = Image::open(&image_path).unwrap().extract(root.join("out")).unwrap();
-    assert_eq!(paths.len(), 2);
+    assert_eq!(paths.len(), if raw { 3 } else { 2 });
     assert_eq!(fs::read(root.join("out/HELLO.TXT")).unwrap(), b"hello");
     assert_eq!(fs::read(root.join("out/DIR/DATA.BIN")).unwrap(), [0, 1, 255]);
+    root
 }
 
 #[test]
@@ -23,12 +24,7 @@ fn extracts_cooked_iso_fixture_byte_exactly() {
 
 #[test]
 fn extracts_raw_mode2_fixture_byte_exactly() {
-    let dir = support::out_dir("extracts_raw_mode2_fixture_byte_exactly");
-    let root = dir;
-    let image_path = root.join("fixture.bin");
-    fs::write(&image_path, support::fixture(true, false)).unwrap();
-    Image::open(&image_path).unwrap().extract(root.join("out")).unwrap();
-    assert_eq!(fs::read(root.join("out/HELLO.TXT")).unwrap(), b"hello");
+    let root = assert_extracts_fixture(true, "extracts_raw_mode2_fixture_byte_exactly");
     assert_eq!(fs::metadata(root.join("out/license_data.dat")).unwrap().len(), 28_032);
 }
 
@@ -70,7 +66,7 @@ fn lba_table_counts_every_xa_sector() {
 #[test]
 fn two_track_inventory() {
     use psx_cd::RAW_SECTOR_SIZE;
-    use psx_cd::inventory::{Owner, TwoTrackInventory};
+    use psx_cd::inventory::{Owner, TwoTrack};
     use std::path::Path;
 
     let dir = support::out_dir("two_track_inventory");
@@ -86,8 +82,8 @@ fn two_track_inventory() {
     fs::write(dir.join("audio.bin"), &audio).unwrap();
 
     let code = [(Path::new("DIR/DATA.BIN"), 1..3)];
-    let inventory = TwoTrackInventory::read(&cue, &code).unwrap();
-    assert_eq!(inventory, TwoTrackInventory::read(&cue, &code).unwrap());
+    let inventory = TwoTrack::read(&cue, &code).unwrap();
+    assert_eq!(inventory, TwoTrack::read(&cue, &code).unwrap());
     inventory.validate(&cue, &code).unwrap();
     assert_eq!(inventory.cue.bytes, 0..sheet.len() as u64);
     assert_eq!(inventory.cue.sha256, psx_cd::checksum::sha256_hex(sheet.as_bytes()));
@@ -110,9 +106,9 @@ fn two_track_inventory() {
     let index = inventory.data.iter().position(|s| s.bytes.start == start).unwrap();
     assert_eq!(inventory.data[index].bytes, start..start + 2);
     assert_eq!(inventory.data[index].owner, Owner::Regenerate("DIR/DATA.BIN".into(), 1));
-    assert!(TwoTrackInventory::read(&cue, &[(code[0].0, 0..2), (code[0].0, 1..3)]).is_err());
-    assert!(TwoTrackInventory::read(&cue, &[(code[0].0, 2..4)]).is_err());
-    let check_rejection = |changed: TwoTrackInventory, offset| {
+    assert!(TwoTrack::read(&cue, &[(code[0].0, 0..2), (code[0].0, 1..3)]).is_err());
+    assert!(TwoTrack::read(&cue, &[(code[0].0, 2..4)]).is_err());
+    let check_rejection = |changed: TwoTrack, offset| {
         let error = changed.validate(&cue, &code).unwrap_err();
         assert!(error.to_string().contains(&format!("data byte {offset}")), "{error}");
     };
@@ -134,7 +130,7 @@ fn two_track_inventory() {
 
 #[test]
 fn inventory_counts_xa_bytes_but_no_synthetic_pregap_bytes() {
-    use psx_cd::inventory::{Owner, TwoTrackInventory};
+    use psx_cd::inventory::{Owner, TwoTrack};
     use psx_cd::{RAW_SECTOR_SIZE, XA_SECTOR_SIZE};
 
     let dir = support::out_dir("inventory_counts_xa_bytes");
@@ -143,7 +139,7 @@ fn inventory_counts_xa_bytes_but_no_synthetic_pregap_bytes() {
     fs::write(&cue, text).unwrap();
     fs::write(dir.join("data.bin"), support::xa_fixture()).unwrap();
     fs::write(dir.join("audio.bin"), [7; RAW_SECTOR_SIZE as usize]).unwrap();
-    let inventory = TwoTrackInventory::read(&cue, &[]).unwrap();
+    let inventory = TwoTrack::read(&cue, &[]).unwrap();
     assert_eq!(inventory.audio.len(), 1);
     assert_eq!(inventory.audio[0].owner, Owner::Audio);
     let stream: Vec<_> = inventory.data.iter().filter(|s| matches!(&s.owner, Owner::File(path, _) if path == std::path::Path::new("STREAM.XA"))).collect();

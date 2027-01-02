@@ -15,11 +15,11 @@ PCM comes out at each item's native rate, with no resampling. Music, samples and
 ## Play an item
 
 ```rust,no_run
-use bof3player::{FolderSource, Library};
+use bof3player::{Folder, Library};
 
 fn main() -> Result<(), bof3player::Error> {
-    // An extracted tree. Use DiscSource for a .cue/.bin disc image.
-    let library = Library::open(FolderSource::open("path/to/extracted")?)?;
+    // An extracted tree. Use Disc for a .cue/.bin disc image.
+    let library = Library::open(Folder::open("path/to/extracted")?)?;
 
     let item = library.catalog().find("music:ITEM#0").expect("the item exists");
     println!("{} - {}", item.id, item.name);
@@ -57,23 +57,23 @@ let ogg = bof3player::export::ogg_bytes(&pcm, rate, channels, 6.0, "Opening")?;
 A `Source` is a volume of files addressed by path. Pick the mode that fits your engine:
 
 ```rust,no_run
-use bof3player::{DiscSource, Library, MemorySource, ReaderBlob};
+use bof3player::{Disc, Library, Memory, Reader};
 
 # fn demo(emi_bytes: &[u8], pak_file_handle: std::fs::File) -> Result<(), bof3player::Error> {
 // 1. Bytes the engine already loaded. The source borrows them.
-let mut source = MemorySource::new();
+let mut source = Memory::new();
 source.add("audio/archive.emi", emi_bytes);
-source.add_blob("audio/stream.bin", std::sync::Arc::new(ReaderBlob::new(pak_file_handle)?));
+source.add_blob("audio/stream.bin", std::sync::Arc::new(Reader::new(pak_file_handle)?));
 let library = Library::open(source)?;
 
 // 2. A path: an extracted tree, or a .cue/.bin disc image.
-let library = Library::open(DiscSource::open("disc.cue")?)?;
+let library = Library::open(Disc::open("disc.cue")?)?;
 # let _ = library;
 # Ok(())
 # }
 ```
 
-A third mode, `CallbackSource`, takes three callbacks (`list`, `size` and `read-at`) so an engine
+A third mode, `Callback`, takes three callbacks (`list`, `size` and `read-at`) so an engine
 can serve files from its own virtual file system.
 
 ## Names and titles
@@ -83,7 +83,7 @@ archive names. To show display names or soundtrack titles, implement `Naming`
 (see `core/src/catalog.rs`) and pass it to `Library::open_with`. Every method has a default that
 returns `None`. `names::Names` is a `Naming` that reads the JSON names file
 ([player.md](player.md#names-file)) with the `names` feature; `data/bof3-names.json` is the file this repository ships, and the
-`bundled-names` feature embeds it as `names::game_names()`.
+`bundled-names` feature embeds it as `names::bundled()`.
 
 ## Features and threads
 

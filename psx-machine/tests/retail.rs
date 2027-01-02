@@ -216,7 +216,7 @@ fn first_area_displays_the_same_frame_on_every_run() {
     // For a person to look at; not compared and not part of the repository.
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("retail");
     std::fs::create_dir_all(&folder).expect("the temporary folder is writable");
-    let png = psx_formats::gfx::png::rgba_png(frame.width as u32, frame.height as u32, &frame.rgba);
+    let png = psx_formats::gfx::png::rgba(frame.width as u32, frame.height as u32, &frame.rgba);
     std::fs::write(folder.join("first-area.png"), png).expect("the frame is written");
     eprintln!("{}: {}x{} frame, {} colours, hash {:016x}", area.path.display(), frame.width, frame.height, colors.len(), hash(&frame));
 }

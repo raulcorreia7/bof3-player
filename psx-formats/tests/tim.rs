@@ -103,3 +103,33 @@ fn tim_flags_follow_ps1_spec_cf_bit_3_and_pmd_mask_0x07() {
         assert!(File::read(&bad).is_err(), "PMD mode {bad_mode} must fail");
     }
 }
+
+#[test]
+fn decode_rgba8_decodes_4bit_8bit_and_15bit_tims() {
+    let stp_black = 0x8000u16; // STP bit -> alpha 128
+    let red = 0x001Fu16; // opaque R=31 -> 255, G=0, B=0, A=255
+    let green = 0x03E0u16; // opaque R=0, G=31 -> 255, B=0, A=255
+
+    let tim4 = File {
+        mode: Mode::Four,
+        clut: Some(Block { x: 0, y: 0, width: 16, height: 1, words: vec![0, red, green, stp_black, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }),
+        image: Block { x: 0, y: 0, width: 1, height: 1, words: vec![0x3210] },
+    };
+    let (w4, h4, rgba4) = tim4.decode_rgba8(0);
+    assert_eq!((w4, h4), (4, 1));
+    assert_eq!(rgba4, [0, 0, 0, 0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 0, 128]);
+
+    let tim8 = File {
+        mode: Mode::Eight,
+        clut: Some(Block { x: 0, y: 0, width: 256, height: 1, words: (0..256).map(|i| if i == 1 { red } else { green }).collect() }),
+        image: Block { x: 0, y: 0, width: 1, height: 1, words: vec![0x0201] },
+    };
+    let (w8, h8, rgba8) = tim8.decode_rgba8(0);
+    assert_eq!((w8, h8), (2, 1));
+    assert_eq!(rgba8, [255, 0, 0, 255, 0, 255, 0, 255]);
+
+    let tim15 = File { mode: Mode::Fifteen, clut: None, image: Block { x: 0, y: 0, width: 2, height: 1, words: vec![red, green] } };
+    let (w15, h15, rgba15) = tim15.decode_rgba8(0);
+    assert_eq!((w15, h15), (2, 1));
+    assert_eq!(rgba15, [255, 0, 0, 255, 0, 255, 0, 255]);
+}

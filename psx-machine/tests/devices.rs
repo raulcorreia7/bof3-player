@@ -4,7 +4,7 @@
 mod common;
 
 use psx_machine::Machine;
-use psx_machine::disc::MemoryDisc;
+use psx_machine::disc::Memory;
 use psx_machine::irq::Line;
 
 const CDROM: u32 = 0x1F80_1800;
@@ -102,7 +102,7 @@ fn cd_wait(machine: &mut Machine) -> (u8, Vec<u8>) {
 fn cd_read_delivers_sectors_through_dma() {
     let data: Vec<u8> = (0..3 * 2048).map(|index| (index * 7 % 251) as u8).collect();
     let mut machine = Machine::new();
-    machine.insert_disc(Box::new(MemoryDisc::from_data(&data)));
+    machine.insert_disc(Box::new(Memory::from_data(&data)));
     idle(&mut machine, 0);
     cd_command(&mut machine, 0x0E, &[0x80]); // double speed, 2048-byte sectors
     assert_eq!(cd_wait(&mut machine).0, 3);
@@ -250,7 +250,7 @@ fn mdec_decodes_a_flat_monochrome_block() {
 fn xa_filter_and_spu_cd_input_control_movie_audio() {
     for (channel, control, expected) in [(1, 0xc001, true), (2, 0xc001, false), (1, 0xc000, false)] {
         let mut machine = Machine::new();
-        let mut disc = MemoryDisc::from_data(&[0; 2048]);
+        let mut disc = Memory::from_data(&[0; 2048]);
         let raw = &mut disc.sectors[0];
         raw[16..24].copy_from_slice(&[1, 1, 0x64, 1, 1, 1, 0x64, 1]);
         for group in raw[24..].as_chunks_mut::<128>().0 {

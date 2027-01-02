@@ -10,7 +10,7 @@
 mod envelope;
 mod gauss;
 mod pitch_table;
-mod reverb;
+pub mod reverb;
 mod tables;
 
 use alloc::boxed::Box;
@@ -21,8 +21,8 @@ use gauss::GAUSS_QUAD;
 pub use pitch_table::PITCH_TABLE;
 use psx_formats::adpcm;
 use psx_formats::adpcm::{BLOCK_BYTES, BLOCK_SAMPLES, State};
+pub use reverb::Model;
 use reverb::Reverb;
-pub use reverb::ReverbModel;
 pub use tables::{PRESET_ROOM, REVERB_PRESETS, ReverbPreset};
 
 /// How long each ADSR phase of a voice takes, in seconds.
@@ -202,12 +202,12 @@ impl Spu {
     /// A silent SPU with zeroed RAM.
     #[must_use]
     pub fn new() -> Self {
-        Self::with_reverb_model(ReverbModel::Hardware)
+        Self::with_reverb_model(Model::Hardware)
     }
 
     /// A silent SPU whose reverb unit uses the given delay-line timing.
     #[must_use]
-    pub fn with_reverb_model(model: ReverbModel) -> Self {
+    pub fn with_reverb_model(model: Model) -> Self {
         let mut reverb = Reverb::new(REVERB_AREA_START);
         reverb.set_model(model);
         reverb.mark_work_clean();
@@ -631,7 +631,7 @@ impl Spu {
 mod tests {
     use super::*;
 
-    fn make_spu(model: ReverbModel, base: u32, voice_start: u32) -> Spu {
+    fn make_spu(model: Model, base: u32, voice_start: u32) -> Spu {
         let mut spu = Spu::with_reverb_model(model);
         let adpcm = [0x01, 0x07, 0x71, 0x17, 0x52, 0x25, 0x43, 0x34, 0x76, 0x67, 0x12, 0x21, 0x34, 0x43, 0x56, 0x65];
         spu.upload(voice_start, &adpcm);
@@ -645,7 +645,7 @@ mod tests {
 
     #[test]
     fn render_matches_render_cd_frame_bit_exact() {
-        for model in [ReverbModel::Hardware, ReverbModel::Legacy] {
+        for model in [Model::Hardware, Model::Legacy] {
             for (base, start) in [(REVERB_AREA_START, 0x1000), (0x73210, 0x1000), (0x70000, 0x6FF80)] {
                 let mut block = make_spu(model, base, start);
                 let mut single = make_spu(model, base, start);

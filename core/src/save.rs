@@ -173,23 +173,48 @@ pub struct Save {
     fade: f64,
 }
 
+/// Why starting an audio export failed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Creating the output folder failed.
+    #[error("{path}: {source}")]
+    Io {
+        /// Output folder path.
+        path: PathBuf,
+        /// Underlying filesystem error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The catalog item carries no playable audio.
+    #[error("{id} carries no audio: {detail}")]
+    NotPlayable {
+        /// Catalog item id.
+        id: String,
+        /// Reason the item is not playable.
+        detail: String,
+    },
+    /// Opening the audio player failed.
+    #[error("{0}")]
+    Audio(#[from] crate::Error),
+}
+
 impl Save {
     /// Start exporting `item` into `dir` as `export.format`. Music plays
     /// `loops` passes of its loop window, or of the whole item when it has no
     /// window, then the `fade` seconds at the end fade out. Other types
     /// render once, without fade.
-    pub fn start(library: &Library<'_>, item: &Item, player_options: PlayerOptions, dir: &Path, export: ExportOptions) -> Result<Self, String> {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    pub fn start(library: &Library<'_>, item: &Item, player_options: PlayerOptions, dir: &Path, export: ExportOptions) -> Result<Self, Error> {
+        std::fs::create_dir_all(dir).map_err(|source| Error::Io { path: dir.to_path_buf(), source })?;
         Self::start_to(library, item, player_options, export_path(dir, item, export.format.extension()), export)
     }
 
     /// Start exporting `item` into the file `file`; the options act as in [`Save::start`]. The
     /// folder of `file` must exist.
-    pub fn start_to(library: &Library<'_>, item: &Item, player_options: PlayerOptions, file: PathBuf, export: ExportOptions) -> Result<Self, String> {
+    pub fn start_to(library: &Library<'_>, item: &Item, player_options: PlayerOptions, file: PathBuf, export: ExportOptions) -> Result<Self, Error> {
         if !item.playable {
-            return Err(format!("{} carries no audio: {}", item.id, item.detail));
+            return Err(Error::NotPlayable { id: item.id.clone(), detail: item.detail.clone() });
         }
-        let mut player = library.player_owned(item, player_options).map_err(|e| e.to_string())?;
+        let mut player = library.player_owned(item, player_options)?;
         let music = item.media_type == crate::catalog::MediaType::Music;
         let window = player.loop_window().filter(|_| music);
         let requested = export.loops.unwrap_or(1).max(1);

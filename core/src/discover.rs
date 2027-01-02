@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::Library;
 use crate::catalog::Naming;
 use crate::error::Result;
-use crate::source::{DiscSource, FolderSource};
+use crate::source::{Disc, Folder};
 
 /// What type of data a source is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub enum SourceType {
 /// Open a known source with `naming`.
 pub fn open_with(media_type: SourceType, path: &Path, naming: &dyn Naming) -> Result<Library<'static>> {
     match media_type {
-        SourceType::Folder => Library::open_with(FolderSource::open(path)?, naming),
-        SourceType::Disc => Library::open_with(DiscSource::open(path)?, naming),
+        SourceType::Folder => Library::open_with(Folder::open(path)?, naming),
+        SourceType::Disc => Library::open_with(Disc::open(path)?, naming),
     }
 }

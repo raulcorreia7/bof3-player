@@ -31,8 +31,8 @@ use psx_formats::{VAB_SAMPLE_RATE, wav, xa};
 
 use crate::emi_error;
 use crate::source::{Blob, Source};
-use crate::xa_cues::{self, CueTable};
-use emi::cue::CueTable as BankCues;
+use crate::xa_cues::{self, Table as XaCueTable};
+use emi::cue::Table as BankCues;
 use psx_formats::adpcm::{BLOCK_BYTES, BLOCK_SAMPLES};
 
 const MICROSECONDS_PER_MINUTE: u32 = 60_000_000;
@@ -241,30 +241,31 @@ pub struct Catalog {
     groups: Groups,
 }
 
+fn split_number_run(bytes: &[u8], start: usize) -> (usize, usize, usize) {
+    let mut i = start;
+    while i < bytes.len() && bytes[i] == b'0' {
+        i += 1;
+    }
+    let digits = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    (digits, i, digits - start)
+}
+
 fn natural_compare(left: &str, right: &str) -> Ordering {
     let (l, r) = (left.as_bytes(), right.as_bytes());
     let (mut i, mut j) = (0, 0);
     while i < l.len() && j < r.len() {
         if l[i].is_ascii_digit() && r[j].is_ascii_digit() {
-            let ls = i;
-            while i < l.len() && l[i] == b'0' {
-                i += 1;
-            }
-            let rs = j;
-            while j < r.len() && r[j] == b'0' {
-                j += 1;
-            }
-            let (ln, rn) = (i, j);
-            while i < l.len() && l[i].is_ascii_digit() {
-                i += 1;
-            }
-            while j < r.len() && r[j].is_ascii_digit() {
-                j += 1;
-            }
-            let order = (i - ln).cmp(&(j - rn)).then_with(|| l[ln..i].cmp(&r[rn..j])).then_with(|| (ln - ls).cmp(&(rn - rs)));
+            let (ln, l_end, l_zeros) = split_number_run(l, i);
+            let (rn, r_end, r_zeros) = split_number_run(r, j);
+            let order = (l_end - ln).cmp(&(r_end - rn)).then_with(|| l[ln..l_end].cmp(&r[rn..r_end])).then_with(|| l_zeros.cmp(&r_zeros));
             if order != Ordering::Equal {
                 return order;
             }
+            i = l_end;
+            j = r_end;
             continue;
         }
         if l[i] != r[j] {
@@ -302,7 +303,7 @@ impl Catalog {
     /// but cannot be parsed fails the build with its path in the message.
     pub(crate) fn build(source: &dyn Source, naming: &dyn Naming) -> Result<Self> {
         let mut items = Vec::with_capacity(24 * 1024);
-        let cues = CueTable::new(source, naming);
+        let cues = XaCueTable::new(source, naming);
         for path in source.list()? {
             add_path(&mut items, source, &cues, &path, naming)?;
         }
@@ -444,7 +445,7 @@ fn rate_text(rate: u32, channels: u32) -> String {
     format!("{rate} Hz {}", if channels >= 2 { "stereo" } else { "mono" })
 }
 
-fn add_path(items: &mut Vec<Item>, source: &dyn Source, cues: &CueTable, path: &str, naming: &dyn Naming) -> Result<()> {
+fn add_path(items: &mut Vec<Item>, source: &dyn Source, cues: &XaCueTable, path: &str, naming: &dyn Naming) -> Result<()> {
     if has_extension(path, "EMI") {
         add_archive(items, source, path, naming).map_err(|e| e.context(path))
     } else if has_extension(path, "STR") {
@@ -689,7 +690,7 @@ fn add_bank(items: &mut Vec<Item>, archive: &Archive<'_>, number: u32, header: &
     Ok(vab.program_mask())
 }
 
-fn add_xa(items: &mut Vec<Item>, source: &dyn Source, cues: &CueTable, path: &str, naming: &dyn Naming) -> Result<()> {
+fn add_xa(items: &mut Vec<Item>, source: &dyn Source, cues: &XaCueTable, path: &str, naming: &dyn Naming) -> Result<()> {
     let blob = source.open(path)?;
     let mut scanner = xa::Scanner::new();
     let total = blob.len() / xa::SECTOR_BYTES as u64;
@@ -754,8 +755,9 @@ fn add_xa(items: &mut Vec<Item>, source: &dyn Source, cues: &CueTable, path: &st
             }
         }
     } else {
+        let ctx = XaCueContext { path, stream, family, file: file.unwrap_or(0), table: cues, coding: &coding, total, naming };
         for cue in cue_list {
-            add_xa_cue(items, path, stream, family, *cue, file.unwrap_or(0), cues, &coding, total, naming);
+            add_xa_cue(items, &ctx, *cue);
         }
     }
     Ok(())
@@ -765,8 +767,19 @@ fn add_xa(items: &mut Vec<Item>, source: &dyn Source, cues: &CueTable, path: &st
 /// actually holds. The game's own stop margin is `150` sectors before the
 /// window end; the catalog plays the whole window so a clip reaches its own
 /// boundary.
-#[allow(clippy::too_many_arguments)]
-fn add_xa_cue(items: &mut Vec<Item>, path: &str, stream: &str, family: &str, cue: xa_cues::Cue, file: usize, table: &CueTable, coding: &BTreeMap<u8, u8>, total: u64, naming: &dyn Naming) {
+struct XaCueContext<'a> {
+    path: &'a str,
+    stream: &'a str,
+    family: &'a str,
+    file: usize,
+    table: &'a XaCueTable,
+    coding: &'a BTreeMap<u8, u8>,
+    total: u64,
+    naming: &'a dyn Naming,
+}
+
+fn add_xa_cue(items: &mut Vec<Item>, ctx: &XaCueContext<'_>, cue: xa_cues::Cue) {
+    let XaCueContext { path, stream, family, file, table, coding, total, naming } = *ctx;
     let Some(&coding) = coding.get(&cue.channel) else { return };
     let first = u64::from(cue.first_sector());
     let wanted = cue.wanted_sectors();

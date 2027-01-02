@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use bof3player::catalog::Naming;
 use bof3player::discover::{SourceType, open_with};
 use bof3player::names::Names;
-use bof3player::{DiscSource, Error, FolderSource, Library, Result, Source};
+use bof3player::{Disc, Error, Folder, Library, Result, Source};
 
 /// How many levels above a hint the tree root may sit.
 const ROOT_ASCENT: usize = 3;
@@ -59,10 +59,10 @@ impl Discovery {
     }
 }
 
-fn folder_ok(dir: &Path) -> std::result::Result<String, String> {
-    let source = FolderSource::open(dir).map_err(|e| e.message().to_string())?;
-    let count = source.list().map_err(|e| e.message().to_string())?.iter().filter(|p| p.to_ascii_lowercase().starts_with("bin/bgm/") && p.to_ascii_lowercase().ends_with(".emi")).count();
-    if count == 0 { Err("no BIN/BGM/*.EMI archive".into()) } else { Ok(format!("BIN/BGM: {count} EMI archives")) }
+fn folder_ok(dir: &Path) -> crate::Result<String> {
+    let source = Folder::open(dir)?;
+    let count = source.list()?.iter().filter(|p| p.to_ascii_lowercase().starts_with("bin/bgm/") && p.to_ascii_lowercase().ends_with(".emi")).count();
+    if count == 0 { Err(crate::Error::Discovery("no BIN/BGM/*.EMI archive".into())) } else { Ok(format!("BIN/BGM: {count} EMI archives")) }
 }
 
 fn probe(path: &Path) -> (Option<SourceType>, PathBuf, String) {
@@ -79,7 +79,7 @@ fn probe(path: &Path) -> (Option<SourceType>, PathBuf, String) {
                     let up = if ascent > 0 { format!(" ({ascent} level(s) up from the hint)") } else { String::new() };
                     return (Some(SourceType::Folder), dir, format!("{found}{up}"));
                 }
-                Err(why) if ascent == 0 => reason = why,
+                Err(why) if ascent == 0 => reason = why.to_string(),
                 Err(_) => {}
             }
             match dir.parent() {
@@ -88,7 +88,7 @@ fn probe(path: &Path) -> (Option<SourceType>, PathBuf, String) {
             }
         }
     }
-    match DiscSource::open(path) {
+    match Disc::open(path) {
         Ok(disc) => match disc.list() {
             Ok(files) if files.iter().any(|f| f.to_ascii_lowercase().starts_with("bin/")) => (Some(SourceType::Disc), path.to_path_buf(), disc.describe()),
             _ => (None, path.to_path_buf(), "ISO9660 root has no BIN directory".into()),

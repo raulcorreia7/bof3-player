@@ -20,9 +20,9 @@ crate knows no game, archive container or catalog.
 ```rust,no_run
 # fn example() -> Result<(), psx_audio::Error> {
 use psx_audio::player::XaStream;
-use psx_audio::{MemorySource, Player, Source};
+use psx_audio::{Memory, Player, Source};
 
-let mut source = MemorySource::new();
+let mut source = Memory::new();
 source.add("XA.BIN", &[0u8; 2336 * 2]);
 let stream = XaStream { channel: 0, first_sector: 0, sector_count: 0, duration: 0.0 };
 let mut player = Player::xa(source.open("XA.BIN")?, stream)?;
@@ -47,7 +47,7 @@ playback; `render_all()` returns the intro plus the requested loops.
 
 | Feature | Default | What it adds                                                                     |
 | ------- | ------- | -------------------------------------------------------------------------------- |
-| `std`   | yes     | `FolderSource`, `DiscSource`, `ReaderBlob` and `Read + Seek` adapters            |
+| `std`   | yes     | `Folder`, `Disc`, `Reader` and `Read + Seek` adapters                            |
 | `ogg`   | yes     | `export::ogg_bytes` through a bundled libvorbis; adds a C compiler at build time |
 
 WAV and FLAC export work without `std` (`no_std + alloc`). Build without Ogg and the C compiler

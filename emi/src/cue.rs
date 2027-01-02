@@ -3,11 +3,11 @@
 //!
 //! A payload is a whole number of 4-byte records; the loader copies it into one
 //! 124-byte chunk (`0x801486A0 + 124 * bank`, 31 records) and the cue
-//! dispatcher `0x8015DF18` turns record `index` of bank `bank` — cue id
-//! `(bank << 8) | index` — into linked `SsUtKeyOnV`/`SsUtSetDetVVol` calls.
-//! [`CueTable::decode`] reads the records and rejects the shapes the loader and
+//! dispatcher `0x8015DF18` turns record `index` of bank `bank` (cue id
+//! `(bank << 8) | index`) into linked `SsUtKeyOnV`/`SsUtSetDetVVol` calls.
+//! [`Table::decode`] reads the records and rejects the shapes the loader and
 //! the dispatcher cannot handle: a partial record, more records than the chunk
-//! holds, and the bits the format reserves. [`CueTable::encode`] writes the
+//! holds, and the bits the format reserves. [`Table::encode`] writes the
 //! records back.
 
 use alloc::vec::Vec;
@@ -82,11 +82,11 @@ impl Cue {
 
 /// One bank's cue records, in record-index order.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CueTable {
+pub struct Table {
     records: Vec<Cue>,
 }
 
-impl CueTable {
+impl Table {
     /// Reads a type-8 payload.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if !bytes.len().is_multiple_of(RECORD_BYTES) {

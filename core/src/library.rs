@@ -15,7 +15,7 @@ use crate::driver::{MusicEngine, SampleEngine};
 use crate::error::{Error, Result};
 use crate::player::{Player, XaStream};
 use crate::source::Source;
-use crate::spu::ReverbModel;
+use crate::spu::reverb::Model;
 use crate::{emi_error, emi_find};
 
 /// Per-player settings.
@@ -23,8 +23,8 @@ use crate::{emi_error, emi_find};
 #[non_exhaustive]
 pub struct PlayerOptions {
     /// Reverb delay-line timing for music and samples. The default is the
-    /// hardware timing; [`ReverbModel::Legacy`] reproduces bof3player 0.x renders.
-    pub reverb: ReverbModel,
+    /// hardware timing; [`Model::Legacy`] reproduces bof3player 0.x renders.
+    pub reverb: Model,
 }
 
 /// A game's audio: its [`Source`] and the [`Catalog`] built from it.
@@ -71,36 +71,15 @@ impl<'a> Library<'a> {
 
     /// Create a player with explicit [`PlayerOptions`].
     pub fn player_with(&self, item: &Item, options: PlayerOptions) -> Result<Player<'_>> {
-        if !item.playable {
-            return Err(Error::State(format!("{} carries no audio - {}", item.id, item.detail)));
-        }
-        match item.media_type {
-            MediaType::Music => {
-                let blob = self.source.open(&item.path)?;
-                let engine = MusicEngine::new(&blob.bytes()?, item.index, options.reverb)?;
-                Ok(Player::new(engine))
-            }
-            MediaType::Sample => {
-                let blob = self.source.open(&item.path)?;
-                let engine = SampleEngine::new(&blob.bytes()?, item.bank as usize, item.sub_index, options.reverb)?;
-                Ok(Player::new(engine))
-            }
-            MediaType::Bank => Err(Error::Unsupported(String::from("bank audition is not available; play its samples or music"))),
-            MediaType::Xa => {
-                let blob = self.source.open(&item.path)?;
-                let stream = XaStream { channel: item.index as u8, first_sector: item.sub_index, sector_count: item.sectors, duration: item.duration.unwrap_or(0.0) };
-                Ok(Player::xa(blob, stream)?)
-            }
-            MediaType::Cdda => {
-                let blob = self.source.open(&item.path)?;
-                let raw = item.path.to_ascii_lowercase().ends_with(".raw");
-                Ok(Player::cdda(blob, raw)?)
-            }
-        }
+        self.build_player(item, options, |path| self.source.open(path))
     }
 
     /// Create an owned `'static` player with explicit [`PlayerOptions`].
     pub fn player_owned(&self, item: &Item, options: PlayerOptions) -> Result<Player<'static>> {
+        self.build_player(item, options, |path| self.source.open_owned(path))
+    }
+
+    fn build_player<'b>(&self, item: &Item, options: PlayerOptions, open_blob: impl FnOnce(&str) -> Result<alloc::sync::Arc<dyn crate::Blob + 'b>>) -> Result<Player<'b>> {
         if !item.playable {
             return Err(Error::State(format!("{} carries no audio - {}", item.id, item.detail)));
         }
@@ -117,12 +96,12 @@ impl<'a> Library<'a> {
             }
             MediaType::Bank => Err(Error::Unsupported(String::from("bank audition is not available; play its samples or music"))),
             MediaType::Xa => {
-                let blob = self.source.open_owned(&item.path)?;
+                let blob = open_blob(&item.path)?;
                 let stream = XaStream { channel: item.index as u8, first_sector: item.sub_index, sector_count: item.sectors, duration: item.duration.unwrap_or(0.0) };
                 Ok(Player::xa(blob, stream)?)
             }
             MediaType::Cdda => {
-                let blob = self.source.open_owned(&item.path)?;
+                let blob = open_blob(&item.path)?;
                 let raw = item.path.to_ascii_lowercase().ends_with(".raw");
                 Ok(Player::cdda(blob, raw)?)
             }

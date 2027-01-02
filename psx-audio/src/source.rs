@@ -6,11 +6,11 @@
 //! [`Blob`] is one file's random-access bytes. Three families of source cover
 //! how an engine hands data over:
 //!
-//! * **Memory**: [`MemorySource`] borrows (zero-copy) or owns byte slices the
+//! * **Memory**: [`Memory`] borrows (zero-copy) or owns byte slices the
 //!   engine already loaded, or any [`Blob`].
-//! * **Callbacks and readers**: [`CallbackSource`] forwards to the engine's own
-//!   VFS; [`ReaderBlob`] wraps any `Read + Seek`.
-//! * **Paths**: [`FolderSource`] (an extracted tree) and [`DiscSource`] (a
+//! * **Callbacks and readers**: [`Callback`] forwards to the engine's own
+//!   VFS; [`Reader`] wraps any `Read + Seek`.
+//! * **Paths**: [`Folder`] (an extracted tree) and [`Disc`] (a
 //!   `.cue`/`.bin` image), available with the `std` feature.
 
 use alloc::borrow::Cow;
@@ -30,11 +30,11 @@ mod folder;
 mod reader;
 
 #[cfg(feature = "std")]
-pub use disc::DiscSource;
+pub use disc::Disc;
 #[cfg(feature = "std")]
-pub use folder::FolderSource;
+pub use folder::Folder;
 #[cfg(feature = "std")]
-pub use reader::ReaderBlob;
+pub use reader::Reader;
 
 /// Random-access bytes of one file.
 ///
@@ -176,17 +176,17 @@ fn normalize(path: &str) -> String {
 ///
 /// Slices are borrowed, not copied: the source cannot outlive them.
 #[derive(Default)]
-pub struct MemorySource<'a> {
+pub struct Memory<'a> {
     files: BTreeMap<String, (String, Arc<dyn Blob + 'a>)>,
 }
 
-impl core::fmt::Debug for MemorySource<'_> {
+impl core::fmt::Debug for Memory<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("MemorySource").field("files", &self.files.len()).finish()
+        f.debug_struct("Memory").field("files", &self.files.len()).finish()
     }
 }
 
-impl<'a> MemorySource<'a> {
+impl<'a> Memory<'a> {
     /// An empty source.
     #[must_use]
     pub fn new() -> Self {
@@ -206,7 +206,7 @@ impl<'a> MemorySource<'a> {
     }
 }
 
-impl Source for MemorySource<'_> {
+impl Source for Memory<'_> {
     fn list(&self) -> Result<Vec<String>> {
         Ok(self.files.values().map(|(shown, _)| shown.clone()).collect())
     }
@@ -229,19 +229,19 @@ type ReadFn<'a> = dyn Fn(&str, u64, &mut [u8]) -> Result<usize> + Send + Sync + 
 /// `list` returns every path, `size` the byte size of one path, and `read`
 /// fills a buffer from a byte offset and returns how many bytes it wrote
 /// (0 at the end of the file).
-pub struct CallbackSource<'a> {
+pub struct Callback<'a> {
     list: Arc<ListFn<'a>>,
     size: Arc<SizeFn<'a>>,
     read: Arc<ReadFn<'a>>,
 }
 
-impl core::fmt::Debug for CallbackSource<'_> {
+impl core::fmt::Debug for Callback<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str("CallbackSource")
+        f.write_str("Callback")
     }
 }
 
-impl<'a> CallbackSource<'a> {
+impl<'a> Callback<'a> {
     /// Build a source from the three callbacks.
     pub fn new(
         list: impl Fn() -> Result<Vec<String>> + Send + Sync + 'a,
@@ -270,7 +270,7 @@ impl Blob for CallbackBlob<'_> {
     }
 }
 
-impl Source for CallbackSource<'_> {
+impl Source for Callback<'_> {
     fn list(&self) -> Result<Vec<String>> {
         (self.list)()
     }

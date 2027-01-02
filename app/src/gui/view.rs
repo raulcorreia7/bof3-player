@@ -99,44 +99,53 @@ impl Gui {
             .child(div().h(px(1.0)).w_full().bg(palette.border))
     }
 
-    fn source_row(&self, cx: &mut Context<Self>) -> Div {
+    fn labeled_row(&self, label: &'static str, control: impl IntoElement) -> Div {
         let palette = Palette::get();
-        div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(div().w(px(80.0)).text_color(palette.muted).child("Game data"))
-            .child(field("path", &self.path, "path to a .cue disc image or an extracted folder", self.editing == Some(Field::Path)).flex_1().on_click(cx.listener(|gui, _, _, cx| {
-                gui.editing = Some(Field::Path);
-                cx.notify();
-            })))
-            .child(button("browse", Some("folder"), "Browse", true).on_click(cx.listener(|gui, _, _, cx| {
-                gui.browse_for(Target::Data);
-                cx.notify();
-            })))
-            .child(button("open", Some("play"), "Open", true).on_click(cx.listener(|gui, _, _, cx| {
-                gui.editing = None;
-                gui.open();
-                cx.notify();
-            })))
+        div().flex().items_center().gap_3().child(div().w(px(80.0)).text_color(palette.muted).child(label)).child(control)
+    }
+
+    fn source_row(&self, cx: &mut Context<Self>) -> Div {
+        self.labeled_row(
+            "Game data",
+            div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(field("path", &self.path, "path to a .cue disc image or an extracted folder", self.editing == Some(Field::Path)).flex_1().on_click(cx.listener(|gui, _, _, cx| {
+                    gui.editing = Some(Field::Path);
+                    cx.notify();
+                })))
+                .child(button("browse", Some("folder"), "Browse", true).on_click(cx.listener(|gui, _, _, cx| {
+                    gui.browse_for(Target::Data);
+                    cx.notify();
+                })))
+                .child(button("open", Some("play"), "Open", true).on_click(cx.listener(|gui, _, _, cx| {
+                    gui.editing = None;
+                    gui.open();
+                    cx.notify();
+                }))),
+        )
     }
 
     fn filter_row(&self, cx: &mut Context<Self>) -> Div {
-        let palette = Palette::get();
-        div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(div().w(px(80.0)).text_color(palette.muted).child("Filter"))
-            .child(field("filter", &self.filter, "type to search, or press /", self.editing == Some(Field::Filter)).flex_1().on_click(cx.listener(|gui, _, _, cx| {
-                gui.editing = Some(Field::Filter);
-                cx.notify();
-            })))
-            .child(chip("all", "filter", if self.playable_only { "Playable only" } else { "All items" }, self.playable_only).on_click(cx.listener(|gui, _, _, cx| {
-                gui.playable_only = !gui.playable_only;
-                gui.rebuild();
-                cx.notify();
-            })))
+        self.labeled_row(
+            "Filter",
+            div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(field("filter", &self.filter, "type to search, or press /", self.editing == Some(Field::Filter)).flex_1().on_click(cx.listener(|gui, _, _, cx| {
+                    gui.editing = Some(Field::Filter);
+                    cx.notify();
+                })))
+                .child(chip("all", "filter", if self.playable_only { "Playable only" } else { "All items" }, self.playable_only).on_click(cx.listener(|gui, _, _, cx| {
+                    gui.playable_only = !gui.playable_only;
+                    gui.rebuild();
+                    cx.notify();
+                }))),
+        )
     }
 
     fn list_panel(&self, cx: &mut Context<Self>) -> Div {
@@ -174,7 +183,8 @@ impl Gui {
                                 Row::Item { index, .. } => Some(*index),
                                 _ => None,
                             };
-                            row_view(ix, row, browser, gui.playable_only, open, selected, playing).on_click(cx.listener(move |gui, event: &ClickEvent, _, cx| {
+                            let state = RowState { playable_only: gui.playable_only, open, selected, playing };
+                            row_view(ix, row, browser, state).on_click(cx.listener(move |gui, event: &ClickEvent, _, cx| {
                                 gui.editing = None;
                                 gui.select(ix);
                                 match item_index {
@@ -408,8 +418,16 @@ fn notice(title: &str, problem: &str, next: &str, action: Option<AnyElement>, de
         .into_any_element()
 }
 
+#[derive(Clone, Copy)]
+struct RowState {
+    playable_only: bool,
+    open: bool,
+    selected: bool,
+    playing: bool,
+}
+
 /// One row of the list.
-fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, playable_only: bool, open: bool, selected: bool, playing: bool) -> gpui::Stateful<Div> {
+fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, state: RowState) -> gpui::Stateful<Div> {
     let palette = Palette::get();
     let base = div()
         .id(ix)
@@ -422,13 +440,13 @@ fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, playable_on
         .gap_3()
         .cursor_pointer()
         .border_1()
-        .border_color(if selected { palette.focus_ring } else { transparent_black() })
-        .when(selected, |row| row.bg(palette.selection))
-        .when(!selected, |row| row.hover(|style| style.bg(palette.hover)));
-    let chevron = |color| icon(if open { "chevron-down" } else { "chevron-right" }, 14.0).text_color(color);
+        .border_color(if state.selected { palette.focus_ring } else { transparent_black() })
+        .when(state.selected, |row| row.bg(palette.selection))
+        .when(!state.selected, |row| row.hover(|style| style.bg(palette.hover)));
+    let chevron = |color| icon(if state.open { "chevron-down" } else { "chevron-right" }, 14.0).text_color(color);
     match row {
         Row::MediaType { media_type, playable, total } => {
-            let count = if playable_only { *playable } else { *total };
+            let count = if state.playable_only { *playable } else { *total };
             base.font_weight(FontWeight::BOLD)
                 .child(chevron(palette.accent))
                 .child(icon(media_type_icon(*media_type), 16.0).text_color(palette.accent))
@@ -436,10 +454,10 @@ fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, playable_on
                 .child(div().text_color(palette.muted).font_weight(FontWeight::NORMAL).child(count.to_string()))
         }
         Row::Family { family, playable, total, .. } => {
-            let count = if playable_only { *playable } else { *total };
+            let count = if state.playable_only { *playable } else { *total };
             base.pl(px(34.0)).child(chevron(palette.muted)).child(div().child(family.clone())).child(div().text_color(palette.muted).child(count.to_string()))
         }
-        Row::Item { index, .. } => item_row(base, browser.item(*index), playing),
+        Row::Item { index, .. } => item_row(base, browser.item(*index), state.playing),
     }
 }
 

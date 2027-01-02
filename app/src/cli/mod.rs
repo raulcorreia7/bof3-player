@@ -173,8 +173,8 @@ FLAC/Ogg music without --loops renders the intro plus one loop and tags it."
 
 /// Render every playable item that matches `query` as WAV files into `out_dir`, reading `disc`
 /// (a .cue sheet or an extracted folder); returns the count of items that failed.
-pub fn render_matching(disc: &Path, query: &str, out_dir: &Path, naming: &dyn Naming) -> Result<usize, String> {
-    let cli = Cli::try_parse_from([OsString::from("bof3player"), "--input".into(), disc.into()]).map_err(|error| error.to_string())?;
+pub fn render_matching(disc: &Path, query: &str, out_dir: &Path, naming: &dyn Naming) -> crate::Result<usize> {
+    let cli = Cli::try_parse_from([OsString::from("bof3player"), "--input".into(), disc.into()]).map_err(|error| crate::Error::Invalid(error.to_string()))?;
     commands::render_matching(&cli.global, query, out_dir, naming)
 }
 
@@ -258,7 +258,8 @@ pub fn main(program: &str, args: Vec<OsString>, naming: &dyn Naming) -> ExitCode
         Some(Command::Info { item }) => commands::info(&cli.global, &item, naming),
         Some(Command::Play { item, forever }) => commands::play(&cli.global, &item, cli.global.loops, forever, naming),
         Some(Command::Render { item, output, out_dir, all, format, quality, seconds, filters }) => {
-            commands::render(&cli.global, item.as_deref(), output, out_dir, all, &format, quality, cli.global.loops, seconds, &filters, naming)
+            let req = commands::RenderRequest { item: item.as_deref(), output, out_dir, all, format: &format, quality, loops: cli.global.loops, seconds };
+            commands::render(&cli.global, req, &filters, naming)
         }
         Some(Command::Export { what, item, output }) => commands::export(&cli.global, &what, &item, &output, naming),
         Some(Command::Verify { filters, seconds, limit }) => commands::verify(&cli.global, &filters, seconds, limit, naming),

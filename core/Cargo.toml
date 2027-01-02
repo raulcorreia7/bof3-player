@@ -15,12 +15,12 @@ publish = false
 [features]
 default = ["std", "ogg"]
 # File, folder and disc-image access through psx-audio, and extraction through emi.
-std = ["psx-audio/std", "emi/std"]
+std = ["psx-audio/std", "emi/std", "dep:thiserror"]
 # Ogg Vorbis export through psx-audio.
 ogg = ["std", "psx-audio/ogg"]
 # The names file reader (JSON through `serde`).
 names = ["std", "dep:serde", "dep:serde_json"]
-# The shipped names file embedded in the library: `names::game_names()`.
+# The shipped names file embedded in the library: `names::bundled()`.
 bundled-names = ["names"]
 
 [dependencies]
@@ -28,6 +28,7 @@ psx-audio = { workspace = true, default-features = false }
 emi.workspace = true
 psx-formats.workspace = true
 sha2.workspace = true
+thiserror = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 

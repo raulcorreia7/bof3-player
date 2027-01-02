@@ -16,7 +16,7 @@ pub const VERSION: u32 = 1;
 /// The names this repository ships, `data/bof3-names.json`, parsed on first use.
 #[cfg(feature = "bundled-names")]
 #[must_use]
-pub fn game_names() -> &'static Names {
+pub fn bundled() -> &'static Names {
     static GAME: std::sync::LazyLock<Names> = std::sync::LazyLock::new(|| Names::from_json(include_str!("../../data/bof3-names.json")).expect("data/bof3-names.json is a valid names file"));
     &GAME
 }
@@ -72,22 +72,41 @@ pub struct Names {
     xa: BTreeMap<String, Entry>,
 }
 
+/// Why reading or parsing a names file failed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The JSON could not be parsed.
+    #[error("{0}")]
+    Parse(#[from] serde_json::Error),
+    /// The schema version is not [`VERSION`].
+    #[error("unsupported names version {found} (this player reads version {expected})")]
+    UnsupportedVersion {
+        /// Version found in the input.
+        found: u32,
+        /// Version supported by this player.
+        expected: u32,
+    },
+    /// The file could not be read from disk.
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+}
+
 impl Names {
     /// Parse a names file.
     ///
     /// # Errors
-    /// Returns the reason when the text is not a names file or its version is not [`VERSION`].
-    pub fn from_json(text: &str) -> Result<Self, String> {
-        let names: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
-        if names.version == VERSION { Ok(names) } else { Err(format!("unsupported names version {} (this player reads version {VERSION})", names.version)) }
+    /// Returns an [`Error`] when the text is not a names file or its version is not [`VERSION`].
+    pub fn from_json(text: &str) -> Result<Self, Error> {
+        let names: Self = serde_json::from_str(text)?;
+        if names.version == VERSION { Ok(names) } else { Err(Error::UnsupportedVersion { found: names.version, expected: VERSION }) }
     }
 
     /// Read the names file at `path`.
     ///
     /// # Errors
-    /// Returns the reason when the file cannot be read or parsed.
-    pub fn read(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    /// Returns an [`Error`] when the file cannot be read or parsed.
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        let text = std::fs::read_to_string(path)?;
         Self::from_json(&text)
     }
 

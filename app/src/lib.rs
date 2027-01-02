@@ -5,8 +5,11 @@ pub mod browser;
 pub mod cli;
 pub mod deck;
 pub mod discover;
+pub mod error;
 #[cfg(feature = "gui")]
 pub mod gui;
 pub mod options;
 pub mod spectrum;
 pub mod theme;
+
+pub use error::{Error, Result};

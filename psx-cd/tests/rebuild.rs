@@ -44,7 +44,7 @@ fn rebuilds_sorted_top_level_files_to_a_byte_stable_cooked_iso() {
 
 #[test]
 fn two_track_checks_each_span_before_writing() {
-    use psx_cd::inventory::{Owner, Span, TwoTrackInventory};
+    use psx_cd::inventory::{Owner, Span, TwoTrack};
 
     let dir = support::out_dir("two_track_checks_each_span_before_writing");
     let cue = dir.join("fixture.cue");
@@ -54,7 +54,7 @@ fn two_track_checks_each_span_before_writing() {
     fs::write(&cue, sheet).unwrap();
     fs::write(dir.join("data.bin"), &data).unwrap();
     fs::write(dir.join("audio.bin"), audio).unwrap();
-    let inventory = TwoTrackInventory::read(&cue, &[]).unwrap();
+    let inventory = TwoTrack::read(&cue, &[]).unwrap();
     let provide = |span: &Span| {
         let bytes: &[u8] = match span.owner {
             Owner::Cue => sheet,

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::discover;
 use bof3player::catalog::{Catalog, Filter, Item, MediaType, Naming};
 use bof3player::player::Loop;
-use bof3player::render::{self, RenderStyle};
+use bof3player::render::{self, Style as RenderStyle};
 use bof3player::save::ExportFormat;
 use bof3player::{Library, Player};
 use serde_json::json;
@@ -19,7 +19,7 @@ use serde_json::json;
 use crate::cli::audio::{Deck, FileSource};
 use crate::cli::{Filters, Global};
 
-type Outcome = Result<ExitCode, String>;
+type Outcome = crate::Result<ExitCode>;
 
 /// Print one line to standard output. A closed pipe (`bof3player list | head`) ends the program
 /// quietly; any other write error is reported and ends it with status 2.
@@ -40,7 +40,7 @@ fn write_line(line: std::fmt::Arguments<'_>) {
 }
 
 /// Open the game data named by the global options.
-pub fn open_library(global: &Global, naming: &dyn Naming) -> Result<Arc<Library<'static>>, String> {
+pub fn open_library(global: &Global, naming: &dyn Naming) -> crate::Result<Arc<Library<'static>>> {
     let discovery = discover::discover(global.dir.as_deref());
     if global.verbose {
         for c in &discovery.candidates {
@@ -48,9 +48,9 @@ pub fn open_library(global: &Global, naming: &dyn Naming) -> Result<Arc<Library<
         }
     }
     if discovery.found.is_none() {
-        return Err(not_found(&discovery));
+        return Err(crate::Error::Discovery(not_found(&discovery)));
     }
-    let library = discovery.open_with(naming).map_err(|error| format!("cannot open the game data: {}; run `bof3player doctor` to see every probe", error.message()))?;
+    let library = discovery.open_with(naming).map_err(|error| crate::Error::Discovery(format!("cannot open the game data: {}; run `bof3player doctor` to see every probe", error.message())))?;
     Ok(Arc::new(library))
 }
 
@@ -65,9 +65,9 @@ fn not_found(discovery: &discover::Discovery) -> String {
     )
 }
 
-pub fn filter_of(filters: &Filters) -> Result<Filter<'_>, String> {
+pub fn filter_of(filters: &Filters) -> crate::Result<Filter<'_>> {
     let media_types = match &filters.media_type {
-        Some(name) => vec![MediaType::from_name(name).ok_or_else(|| format!("unknown type {name}: use music, bank, sample, xa or cdda"))?],
+        Some(name) => vec![MediaType::from_name(name).ok_or_else(|| crate::Error::Invalid(format!("unknown type {name}: use music, bank, sample, xa or cdda")))?],
         None => Vec::new(),
     };
     Ok(Filter { media_types, family: filters.family.as_deref(), playable_only: filters.playable })
@@ -80,7 +80,7 @@ fn duration_text(item: &Item) -> String {
 }
 
 /// An exact id, else the best playable ranked match (reported on stderr).
-pub fn resolve<'a>(library: &'a Library<'static>, query: &str) -> Result<&'a Item, String> {
+pub fn resolve<'a>(library: &'a Library<'static>, query: &str) -> crate::Result<&'a Item> {
     let catalog = library.catalog();
     if let Some(item) = catalog.find(query) {
         return Ok(item);
@@ -92,7 +92,7 @@ pub fn resolve<'a>(library: &'a Library<'static>, query: &str) -> Result<&'a Ite
     }
     let hint = catalog.search(query, &Filter::default());
     let list = hint.iter().take(5).map(|i| i.id.as_str()).collect::<Vec<_>>().join(", ");
-    Err(format!("no item matches \"{query}\"{}. Try `bof3player list` or a shorter query.", if list.is_empty() { String::new() } else { format!("; closest: {list}") }))
+    Err(crate::Error::Invalid(format!("no item matches \"{query}\"{}. Try `bof3player list` or a shorter query.", if list.is_empty() { String::new() } else { format!("; closest: {list}") })))
 }
 
 fn item_json(item: &Item) -> serde_json::Value {
@@ -291,7 +291,7 @@ pub fn doctor(global: &Global, naming: &dyn Naming) -> Outcome {
     if discovery.found.is_none() {
         return Ok(ExitCode::from(1));
     }
-    let library = discovery.open_with(naming).map_err(|error| format!("cannot open the game data: {}; run `bof3player doctor` to see every probe", error.message()))?;
+    let library = discovery.open_with(naming).map_err(|error| crate::Error::Discovery(format!("cannot open the game data: {}; run `bof3player doctor` to see every probe", error.message())))?;
     let mut counts = BTreeMap::new();
     for item in library.catalog().items() {
         *counts.entry(item.media_type).or_insert(0usize) += 1;
@@ -303,8 +303,8 @@ pub fn doctor(global: &Global, naming: &dyn Naming) -> Outcome {
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn start(global: &Global, library: &Library<'static>, item: &Item) -> Result<Player<'static>, String> {
-    library.player_owned(item, global.player_options()).map_err(|e| e.to_string())
+pub fn start(global: &Global, library: &Library<'static>, item: &Item) -> crate::Result<Player<'static>> {
+    Ok(library.player_owned(item, global.player_options())?)
 }
 
 /// A file the player can decode itself, when `query` names one.
@@ -316,7 +316,7 @@ fn audio_file(query: &str) -> Option<PathBuf> {
 
 pub fn play(global: &Global, query: &str, loops: Option<u32>, forever: bool, naming: &dyn Naming) -> Outcome {
     if let Some(path) = audio_file(query) {
-        let source = FileSource::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let source = FileSource::open(&path)?;
         let deck = Deck::new(global.mute);
         eprintln!("{}  [{}]", path.display(), deck.device);
         deck.load(source);
@@ -357,19 +357,19 @@ fn wait_deck(deck: &Deck) -> Outcome {
 use bof3player::save::file_stem;
 
 /// The output format named on the command line.
-fn parse_format(name: &str, quality: f32) -> Result<ExportFormat, String> {
+fn parse_format(name: &str, quality: f32) -> crate::Result<ExportFormat> {
     match name {
         "wav" => Ok(ExportFormat::Wav),
         "s16" => Ok(ExportFormat::Raw),
         "flac" => Ok(ExportFormat::Flac),
         "ogg" if bof3player::export::OGG_QUALITY_RANGE.contains(&quality) => Ok(ExportFormat::Ogg),
-        "ogg" => Err(format!("Ogg quality {quality} is outside 0-10: pass --quality 0 (smallest) to 10 (best), for example --quality 6.")),
-        other => Err(format!("unknown format {other}: use wav, s16, flac or ogg.")),
+        "ogg" => Err(crate::Error::Invalid(format!("Ogg quality {quality} is outside 0-10: pass --quality 0 (smallest) to 10 (best), for example --quality 6."))),
+        other => Err(crate::Error::Invalid(format!("unknown format {other}: use wav, s16, flac or ogg."))),
     }
 }
 
 /// Render every playable item matching `query` as WAV into `dir`; returns how many failed.
-pub fn render_matching(global: &Global, query: &str, dir: &Path, naming: &dyn Naming) -> Result<usize, String> {
+pub fn render_matching(global: &Global, query: &str, dir: &Path, naming: &dyn Naming) -> crate::Result<usize> {
     let library = open_library(global, naming)?;
     let style = RenderStyle { loops: global.loops, fade: global.fade.unwrap_or(0.0), player: global.player_options(), ..RenderStyle::default() };
     Ok(render::render(&library, query, dir, &playable(), &style, false))
@@ -379,42 +379,50 @@ fn playable() -> Filter<'static> {
     Filter { playable_only: true, ..Filter::default() }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn render(
-    global: &Global,
-    item: Option<&str>,
-    output: Option<PathBuf>,
-    out_dir: Option<PathBuf>,
-    all: bool,
-    format: &str,
-    quality: f32,
-    loops: Option<u32>,
-    seconds: Option<f64>,
-    filters: &Filters,
-    naming: &dyn Naming,
-) -> Outcome {
-    let style = RenderStyle { format: parse_format(format, quality)?, quality, loops, seconds, fade: global.fade.unwrap_or(0.0), player: global.player_options() };
+/// Options for the `render` command.
+pub struct RenderRequest<'a> {
+    /// Item id or search query.
+    pub item: Option<&'a str>,
+    /// Single output file path.
+    pub output: Option<PathBuf>,
+    /// Output directory path.
+    pub out_dir: Option<PathBuf>,
+    /// Render all matching items when true.
+    pub all: bool,
+    /// Output format name.
+    pub format: &'a str,
+    /// Ogg Vorbis quality preset.
+    pub quality: f32,
+    /// Optional loop count override.
+    pub loops: Option<u32>,
+    /// Optional length cap in seconds.
+    pub seconds: Option<f64>,
+}
+
+pub fn render(global: &Global, req: RenderRequest<'_>, filters: &Filters, naming: &dyn Naming) -> Outcome {
+    let style =
+        RenderStyle { format: parse_format(req.format, req.quality)?, quality: req.quality, loops: req.loops, seconds: req.seconds, fade: global.fade.unwrap_or(0.0), player: global.player_options() };
     let library = open_library(global, naming)?;
-    if all {
-        let dir = out_dir.ok_or("render --all needs an output folder: pass --out-dir DIR.")?;
+    if req.all {
+        let dir = req.out_dir.ok_or_else(|| crate::Error::Invalid("render --all needs an output folder: pass --out-dir DIR.".into()))?;
         let mut filter = filter_of(filters)?;
         filter.playable_only = true;
-        let failed = render::render(&library, item.unwrap_or(""), &dir, &filter, &style, all);
+        let failed = render::render(&library, req.item.unwrap_or(""), &dir, &filter, &style, req.all);
         return Ok(if failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) });
     }
-    let query = item.ok_or("render needs an item: pass an id or query, or --all.")?;
+    let query = req.item.ok_or_else(|| crate::Error::Invalid("render needs an item: pass an id or query, or --all.".into()))?;
     let hit = resolve(&library, query)?;
-    let path = match (output, out_dir) {
-        (Some(_), Some(_)) => return Err("render takes -o FILE or --out-dir DIR, not both: choose one.".into()),
+    let path = match (req.output, req.out_dir) {
+        (Some(_), Some(_)) => return Err(crate::Error::Invalid("render takes -o FILE or --out-dir DIR, not both: choose one.".into())),
         (Some(p), None) => p,
         (None, Some(d)) => d.join(format!("{}.{}", file_stem(&hit.id), style.format.extension())),
-        (None, None) => return Err("render needs an output: pass -o FILE or --out-dir DIR.".into()),
+        (None, None) => return Err(crate::Error::Invalid("render needs an output: pass -o FILE or --out-dir DIR.".into())),
     };
     if !hit.playable {
         eprintln!("player: {} carries no audio - {}", hit.id, hit.detail);
         return Ok(ExitCode::from(2));
     }
-    render::render_item(&library, hit, &path, &style)?;
+    render::item(&library, hit, &path, &style)?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -427,11 +435,10 @@ pub fn export(global: &Global, what: &str, query: &str, output: &Path, naming: &
         "seq" => library.export_sequence(item),
         "vab" => library.export_bank(item),
         other => {
-            return Err(format!("cannot export {other}: use midi, vag, seq or vab, for example `bof3player export midi ITEM -o song.mid`."));
+            return Err(crate::Error::Invalid(format!("cannot export {other}: use midi, vag, seq or vab, for example `bof3player export midi ITEM -o song.mid`.")));
         }
-    }
-    .map_err(|e| e.to_string())?;
-    std::fs::File::create(output).and_then(|mut f| f.write_all(&bytes)).map_err(|e| format!("{}: {e}", output.display()))?;
+    }?;
+    std::fs::File::create(output).and_then(|mut f| f.write_all(&bytes)).map_err(|e| crate::Error::file(output, e.to_string()))?;
     if !global.quiet {
         eprintln!("wrote {} ({} bytes)", bof3player::save::absolute(output).display(), bytes.len());
     }
@@ -447,14 +454,14 @@ struct Tally {
 }
 
 /// Whether the item renders any non-zero sample within `seconds`.
-fn renders_sound(global: &Global, library: &Library<'static>, item: &Item, seconds: f64) -> Result<bool, String> {
+fn renders_sound(global: &Global, library: &Library<'static>, item: &Item, seconds: f64) -> crate::Result<bool> {
     let mut player = start(global, library, item)?;
     let channels = player.channels() as usize;
     let cap = (seconds * f64::from(player.sample_rate())) as usize;
     let mut chunk = vec![0i16; 4096 * channels];
     let (mut frames_total, mut loud) = (0usize, false);
     while frames_total < cap {
-        let frames = player.render_i16(&mut chunk).map_err(|e| e.to_string())?;
+        let frames = player.render_i16(&mut chunk)?;
         if frames == 0 {
             break;
         }

@@ -32,13 +32,13 @@ pub trait Disc {
 }
 
 /// A disc image opened through `psx-cd`: a CUE sheet, a raw `.bin` or a cooked `.iso`.
-pub struct ImageDisc {
+pub struct Image {
     image: psx_cd::Image,
     tracks: Vec<Track>,
     end: u32,
 }
 
-impl ImageDisc {
+impl Image {
     /// Opens the image at `path`.
     ///
     /// # Errors
@@ -82,7 +82,7 @@ fn file_sectors(path: &Path) -> u32 {
     std::fs::metadata(path).map_or(0, |meta| (meta.len() / SECTOR_SIZE as u64) as u32)
 }
 
-impl Disc for ImageDisc {
+impl Disc for Image {
     fn sector(&mut self, lba: u32) -> Option<Box<[u8; SECTOR_SIZE]>> {
         let data_end = self.tracks.iter().find(|track| track.audio).map_or(self.end, |track| track.start);
         if lba >= data_end {
@@ -147,12 +147,12 @@ pub fn from_bcd(value: u8) -> u8 {
 
 /// Sectors held in memory, for tests and tools.
 #[derive(Clone, Debug, Default)]
-pub struct MemoryDisc {
+pub struct Memory {
     /// The data sectors from logical address 0, each 2352 bytes with its header filled in.
     pub sectors: Vec<Box<[u8; SECTOR_SIZE]>>,
 }
 
-impl MemoryDisc {
+impl Memory {
     /// A disc whose data track holds `data` as Mode 2 Form 1 sectors of 2048 bytes.
     #[must_use]
     pub fn from_data(data: &[u8]) -> Self {
@@ -170,7 +170,7 @@ impl MemoryDisc {
     }
 }
 
-impl Disc for MemoryDisc {
+impl Disc for Memory {
     fn sector(&mut self, lba: u32) -> Option<Box<[u8; SECTOR_SIZE]>> {
         self.sectors.get(lba as usize).cloned()
     }
