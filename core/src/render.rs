@@ -14,7 +14,7 @@ use crate::{Library, PlayerOptions};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Creating the output directory failed.
-    #[error("{path}: {source}")]
+    #[error("{}: {source}", path.display())]
     Io {
         /// Output directory path.
         path: PathBuf,
