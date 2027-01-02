@@ -23,12 +23,10 @@ Run before every push:
 make check
 ```
 
-`make check` runs the format check, clippy, the tests, `cargo deny check`, `tools/check-layers.py` and a
-`--no-default-features` build of the `no_std` crates.
-
-Install `cargo-deny` once with `cargo install cargo-deny --locked`. CI runs the same checks plus a
-`--no-default-features` check on the `no_std` crates. A pull request that changes only docs runs
-the format and layer checks only.
+`make check` runs the format check, clippy, the tests, `cargo deny check`, `tools/check-layers.py`,
+and a `--no-default-features` build of the `no_std` crates. Install `cargo-deny` once with
+`cargo install cargo-deny --locked`. A pull request that changes only docs runs the format and
+layer checks only.
 
 ## Test data
 
@@ -36,9 +34,9 @@ Tests build their inputs from constants, generated fixtures (the `fixtures` feat
 `psx-formats`) or files written to a temporary folder. A test that writes files for you to inspect
 puts them in `target/tmp/<test>`.
 
-Do not add game data, extracted assets, game text, build output (`target/`, `bin/`) or paths outside the repository. The only titles
-are in `data/bof3-names.json`, each with a published source; library callers can also provide names
-through a `Naming` implementation.
+Do not add game data, extracted assets, game text, build output (`target/`, `bin/`), or paths
+outside the repository. Only `data/bof3-names.json` carries titles, each with a published source;
+library callers can also provide names through a `Naming` implementation.
 
 ## Submit a change
 
@@ -68,6 +66,6 @@ did not write or cannot license.
   `enhanced` into the ports. Mods target Enhanced; pack sources are in `bof3-modpacks` and
   releases in `bof3-mods`.
 - Keep boundaries explicit, interfaces shallow, modules small and cohesive, and subsystems
-  composable and replaceable at named seams. Use explicit state machines/data tables, validate
-  extension points, use simple domain-facing names without unnecessary `Bof3`/`BOF3_` prefixes,
-  and test observable behavior with small deterministic tests.
+  composable and replaceable at named seams. Use explicit state machines and data tables, simple
+  domain-facing names without unnecessary `Bof3`/`BOF3_` prefixes, and small deterministic tests
+  for observable behavior.

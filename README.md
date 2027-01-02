@@ -47,8 +47,9 @@ file chooser. In either browser, press `m` to mute, `r` to repeat and `?` for he
 
 ## Previews
 
-- [BOF3 Previews workbench](https://raulcorreia7.github.io/bof3-previews/): live before/after previews for the BOF3 ports, tools, and assets.
-- No preview image is committed in this repository.
+Live before/after previews for the BOF3 ports, tools, and assets are on the
+[BOF3 Previews workbench](https://raulcorreia7.github.io/bof3-previews/). No preview image is
+committed in this repository.
 
 ## Developers
 
