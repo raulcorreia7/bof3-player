@@ -1,7 +1,7 @@
 # Build and test
 
-How to build the three player tools from source and run the checks. For ready-made binaries, use a
-[release archive](https://github.com/raulcorreia7/bof3-player/releases) instead.
+Build the three player tools from source and run the checks. For ready-made binaries, use a
+[release archive](https://github.com/raulcorreia7/bof3-player/releases).
 
 ## Requirements
 
@@ -45,8 +45,8 @@ Without GNU make, run the `cargo build` commands listed in `Makefile`.
 make check
 ```
 
-`make check` runs `cargo fmt --all --check`, `cargo clippy` with warnings denied, `cargo deny check`,
-`python3 tools/check-layers.py`, all workspace tests (`--all-features`), and a
+`make check` runs `cargo fmt --all --check`, `cargo clippy` with warnings denied,
+`cargo deny check`, `python3 tools/check-layers.py`, all workspace tests (`--all-features`), and a
 `--no-default-features` check on the `no_std` crates (`psx-formats`, `emi`, `psx-audio`, and
-`bof3player`). All tests run with synthetic fixtures and need no retail disc. Run `make help` to
-list all Makefile targets.
+`bof3player`). Tests use synthetic fixtures and need no retail disc. Run `make help` to list all
+Makefile targets.
