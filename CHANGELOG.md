@@ -7,10 +7,24 @@ version and release together.
 
 ## [Unreleased]
 
+## [0.1.8] - 2027-01-02
+
 ### Changed
 
-- Updated the `README.md` quick start to the Linux x86-64, macOS Apple Silicon and Windows x86-64
-  archives that releases now ship, and removed non-public links from the project header.
+- Optimized SPU block mixing, reverb processing, and ADPCM codecs.
+- Added Linux fast linker (`wild`, `mold`, or `lld`) detection with split DWARF dev builds and
+  fast linker support on Ubuntu CI.
+- Shared mute, repeat, search, and folder keyboard shortcuts across the TUI and GUI browsers.
+- Flattened single-file crate directories, removed name stutters, unified errors on `thiserror`,
+  tightened workspace lints, and aligned SPDX `LicenseRef-MITNC-1.0` headers.
+- Updated `zbus` to `5.19.3` and `pin-project-lite` to `0.2.19`, added `dprint` markdown checks,
+  updated the `README.md` quick start to the Linux x86-64, macOS Apple Silicon, and Windows x86-64
+  release archives, removed non-public links, and simplified `AGENTS.md` and docs prose.
+
+### Fixed
+
+- Matched PS1 TIM specification flag bits in `psx-formats`.
+- Enabled `thiserror/std` in `core` and formatted `PathBuf` values with `display()`.
 
 ## [0.1.7] - 2026-12-23
 
