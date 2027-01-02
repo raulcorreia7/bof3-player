@@ -3,15 +3,22 @@
 
 use std::path::{Path, PathBuf};
 
-use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
+use crate::browser::{PAGE, Shortcut, shortcut};
 use crate::cli::tui::{ACCENT, hints};
 use crate::discover::{self, Entry};
+
+pub enum Choice {
+    Selected(PathBuf),
+    Cancel,
+    Quit,
+}
 
 struct Picker {
     dir: PathBuf,
@@ -54,6 +61,29 @@ impl Picker {
         self.state.selected().and_then(|at| self.entries.get(at))
     }
 
+    fn on_key(&mut self, code: KeyCode) -> Option<Choice> {
+        match code {
+            KeyCode::Char('q') | KeyCode::Esc => return Some(Choice::Cancel),
+            KeyCode::Char('j') | KeyCode::Down => self.step(1),
+            KeyCode::Char('k') | KeyCode::Up => self.step(-1),
+            KeyCode::PageDown => self.step(PAGE),
+            KeyCode::PageUp => self.step(-PAGE),
+            KeyCode::Char('h') | KeyCode::Left | KeyCode::Backspace => self.up(),
+            KeyCode::Char('o') => return Some(Choice::Selected(self.dir.clone())),
+            KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => {
+                if let Some(entry) = self.selected().cloned() {
+                    if entry.is_dir {
+                        self.go(entry.path);
+                    } else {
+                        return Some(Choice::Selected(entry.path));
+                    }
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
     fn step(&mut self, delta: isize) {
         let last = self.entries.len().saturating_sub(1) as isize;
         if let Some(at) = self.state.selected() {
@@ -91,41 +121,36 @@ pub fn pick_data(message: &str) -> Result<Option<PathBuf>, String> {
     let mut terminal = ratatui::init();
     let result = run(&mut terminal, message, discover::start_dir(), false);
     ratatui::restore();
-    result
+    Ok(match result? {
+        Choice::Selected(path) => Some(path),
+        Choice::Cancel | Choice::Quit => None,
+    })
 }
 
 /// Let the user choose a folder, starting at `start`, on an already running terminal.
-pub fn pick_folder(terminal: &mut DefaultTerminal, message: &str, start: &Path) -> Result<Option<PathBuf>, String> {
+pub fn pick_folder(terminal: &mut DefaultTerminal, message: &str, start: &Path) -> Result<Choice, String> {
     run(terminal, message, start.to_path_buf(), true)
 }
 
-fn run(terminal: &mut DefaultTerminal, message: &str, start: PathBuf, folders_only: bool) -> Result<Option<PathBuf>, String> {
+fn run(terminal: &mut DefaultTerminal, message: &str, start: PathBuf, folders_only: bool) -> Result<Choice, String> {
     let mut picker = Picker::new(start, folders_only);
-    let result = (|| -> std::io::Result<Option<PathBuf>> {
+    let result = (|| -> std::io::Result<Choice> {
         loop {
             terminal.draw(|frame| picker.draw(frame, message))?;
             let Event::Key(key) = event::read()? else { continue };
             if key.kind == KeyEventKind::Release {
                 continue;
             }
-            match key.code {
-                KeyCode::Char('q') | KeyCode::Esc => return Ok(None),
-                KeyCode::Char('j') | KeyCode::Down => picker.step(1),
-                KeyCode::Char('k') | KeyCode::Up => picker.step(-1),
-                KeyCode::PageDown => picker.step(15),
-                KeyCode::PageUp => picker.step(-15),
-                KeyCode::Char('h') | KeyCode::Left | KeyCode::Backspace => picker.up(),
-                KeyCode::Char('o') => return Ok(Some(picker.dir.clone())),
-                KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => {
-                    if let Some(entry) = picker.selected().cloned() {
-                        if entry.is_dir {
-                            picker.go(entry.path);
-                        } else {
-                            return Ok(Some(entry.path));
-                        }
-                    }
+            if let KeyCode::Char(c) = key.code
+                && key.modifiers.contains(KeyModifiers::CONTROL)
+            {
+                if shortcut(c, true) == Some(Shortcut::Quit) {
+                    return Ok(Choice::Quit);
                 }
-                _ => {}
+                continue;
+            }
+            if let Some(choice) = picker.on_key(key.code) {
+                return Ok(choice);
             }
         }
     })();

@@ -43,7 +43,7 @@ Pick the tool you like:
 
 `-i` takes a `.cue` sheet, a raw `.bin` or `.iso`, or a folder extracted with `bof3 disc extract`
 ([bof3-tools](https://github.com/raulcorreia7/bof3-tools)). Without `-i`, the TUI and GUI open a
-file chooser. Next: [commands, switches and shortcuts](docs/player.md).
+file chooser. In either browser, press `m` to mute, `r` to repeat and `?` for help. Next: [commands, switches and shortcuts](docs/player.md).
 
 ## Previews
 

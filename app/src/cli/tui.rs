@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::browser::{Browser, ExportController, HELP, PAGE, Row, SEEK_STEP, VOLUME_STEP, is_animating, tick_meters};
+use crate::browser::{Browser, ExportController, HELP, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, shortcut, tick_meters};
 use crate::theme;
 use bof3player::Library;
 use bof3player::catalog::{Item, MediaType};
@@ -191,47 +191,71 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return;
         }
+        let command = key.modifiers.contains(KeyModifiers::CONTROL);
+        let action = if let KeyCode::Char(c) = key.code { shortcut(c, command) } else { None };
+        if command && action == Some(Shortcut::Quit) {
+            self.quit = true;
+            return;
+        }
         if self.typing {
-            match key.code {
-                KeyCode::Esc => {
-                    self.browser.query.clear();
-                    self.typing = false;
-                    self.rebuild();
-                }
-                KeyCode::Enter => self.typing = false,
-                KeyCode::Backspace => {
-                    self.browser.query.pop();
-                    self.rebuild();
-                }
-                KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    self.browser.query.push(c);
-                    self.rebuild();
-                }
-                _ => {}
-            }
-            return;
-        }
-        if self.help {
+            self.filter_key(key);
+        } else if self.help {
             self.help = false;
-            return;
+        } else if self.export.menu().is_some() {
+            self.export_key(key.code);
+        } else if let Some(action) = action {
+            self.apply_shortcut(action);
+        } else if !command {
+            self.browse_key(key.code);
         }
-        if self.export.menu().is_some() {
-            match key.code {
-                KeyCode::Esc | KeyCode::Char('q') => self.message = self.export.cancel_menu(),
-                KeyCode::Enter => self.choose_export(),
-                KeyCode::Char('j') | KeyCode::Down => self.export.move_by(1),
-                KeyCode::Char('k') | KeyCode::Up => self.export.move_by(-1),
-                KeyCode::Char(']') => self.export.change_loops(1),
-                KeyCode::Char('[') => self.export.change_loops(-1),
-                KeyCode::Char('+') | KeyCode::Char('=') => self.export.change_quality(1),
-                KeyCode::Char('-') => self.export.change_quality(-1),
-                _ => {}
-            }
-            return;
-        }
+    }
+
+    fn filter_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Char('q') => self.quit = true,
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
+            KeyCode::Esc => {
+                self.browser.query.clear();
+                self.typing = false;
+                self.rebuild();
+            }
+            KeyCode::Enter => self.typing = false,
+            KeyCode::Backspace => {
+                self.browser.query.pop();
+                self.rebuild();
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.browser.query.push(c);
+                self.rebuild();
+            }
+            _ => {}
+        }
+    }
+
+    fn export_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => self.message = self.export.cancel_menu(),
+            KeyCode::Enter => self.choose_export(),
+            KeyCode::Char('j') | KeyCode::Down => self.export.move_by(1),
+            KeyCode::Char('k') | KeyCode::Up => self.export.move_by(-1),
+            KeyCode::Char(']') => self.export.change_loops(1),
+            KeyCode::Char('[') => self.export.change_loops(-1),
+            KeyCode::Char('+') | KeyCode::Char('=') => self.export.change_quality(1),
+            KeyCode::Char('-') => self.export.change_quality(-1),
+            _ => {}
+        }
+    }
+
+    fn apply_shortcut(&mut self, action: Shortcut) {
+        match action {
+            Shortcut::Quit => self.quit = true,
+            Shortcut::Search => self.typing = true,
+            Shortcut::Mute => self.deck.set_muted(!self.deck.muted()),
+            Shortcut::Repeat => self.toggle_loop(),
+            Shortcut::ExportFolder => self.choose_folder = true,
+        }
+    }
+
+    fn browse_key(&mut self, code: KeyCode) {
+        match code {
             KeyCode::Char('j') | KeyCode::Down => self.move_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_by(-1),
             KeyCode::PageDown | KeyCode::Char('d') => self.move_by(PAGE),
@@ -256,7 +280,6 @@ impl App {
                 }
             }
             KeyCode::Char('e') => self.open_export(),
-            KeyCode::Char('E') => self.choose_folder = true,
             KeyCode::Char('w') => self.start_save(ExportFormat::Wav, self.global.loops, OggQuality::Normal),
             KeyCode::Char('x') => self.export_native(false),
             KeyCode::Char('X') => self.export_native(true),
@@ -274,8 +297,6 @@ impl App {
             }
             KeyCode::Char('+') | KeyCode::Char('=') => self.deck.set_volume(self.deck.volume() + VOLUME_STEP),
             KeyCode::Char('-') => self.deck.set_volume(self.deck.volume() - VOLUME_STEP),
-            KeyCode::Char('m') => self.toggle_loop(),
-            KeyCode::Char('M') => self.deck.set_muted(!self.deck.muted()),
             KeyCode::Char('c') => {
                 self.continuous = !self.continuous;
                 self.message = format!("play on: {}", if self.continuous { "on" } else { "off" });
@@ -292,7 +313,6 @@ impl App {
                 self.rebuild();
                 self.message = (if self.browser.show_all_dupes { "show all duplicates" } else { "group duplicates" }).to_string();
             }
-            KeyCode::Char('/') => self.typing = true,
             KeyCode::Esc => {
                 if let Some(message) = self.export.cancel_running() {
                     self.message = message;
@@ -539,7 +559,8 @@ fn help_line(width: usize) -> Line<'static> {
             ("Enter", "play"),
             ("Space", "pause"),
             ("[ ]", "seek"),
-            ("m", "loop"),
+            ("m", "mute"),
+            ("r", "repeat"),
             ("n/N", "next/prev"),
             ("e", "export"),
             ("E", "folder"),
@@ -941,8 +962,10 @@ pub fn run(global: &Global, naming: &dyn Naming) -> Result<ExitCode, String> {
             }
             if std::mem::take(&mut app.choose_folder) {
                 let start = absolute(&app.global.export_dir);
-                if let Some(dir) = super::pick::pick_folder(&mut terminal, "Choose the folder exports are written into.", &start).map_err(std::io::Error::other)? {
-                    app.global.export_dir = dir;
+                match super::pick::pick_folder(&mut terminal, "Choose the folder exports are written into.", &start).map_err(std::io::Error::other)? {
+                    super::pick::Choice::Selected(dir) => app.global.export_dir = dir,
+                    super::pick::Choice::Quit => app.quit = true,
+                    super::pick::Choice::Cancel => {}
                 }
             }
             app.tick();

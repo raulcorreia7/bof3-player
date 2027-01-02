@@ -5,11 +5,12 @@
 use std::path::{Path, PathBuf};
 
 use gpui::prelude::FluentBuilder;
-use gpui::{ClickEvent, Context, Div, FontWeight, InteractiveElement, ParentElement, StatefulInteractiveElement, Styled, div, px, transparent_black};
+use gpui::{ClickEvent, Context, Div, FontWeight, InteractiveElement, ParentElement, ScrollHandle, StatefulInteractiveElement, Styled, div, px, transparent_black};
 
 use super::Gui;
 use super::icons::icon;
 use super::widgets::{Palette, RADIUS, button, panel};
+use crate::browser::PAGE;
 use crate::discover::{self, Entry};
 
 /// What the chooser sets when the user picks.
@@ -27,12 +28,13 @@ pub struct Chooser {
     dir: PathBuf,
     entries: Vec<Entry>,
     selected: usize,
+    scroll: ScrollHandle,
     error: Option<String>,
 }
 
 impl Chooser {
     pub fn new(target: Target, start: &Path) -> Self {
-        let mut chooser = Self { target, dir: PathBuf::new(), entries: Vec::new(), selected: 0, error: None };
+        let mut chooser = Self { target, dir: PathBuf::new(), entries: Vec::new(), selected: 0, scroll: ScrollHandle::new(), error: None };
         chooser.go(start.to_path_buf());
         chooser
     }
@@ -46,7 +48,12 @@ impl Chooser {
             }
             Err(error) => self.error = Some(format!("Cannot open {}: {error}.", dir.display())),
         }
-        self.selected = 0;
+        self.select(0);
+    }
+
+    fn select(&mut self, at: usize) {
+        self.selected = at.min(self.entries.len().saturating_sub(1));
+        self.scroll.scroll_to_item(self.selected);
     }
 
     fn up(&mut self) {
@@ -54,7 +61,7 @@ impl Chooser {
             let came_from = self.dir.file_name().map(|name| name.to_string_lossy().into_owned());
             self.go(parent);
             if let Some(at) = came_from.and_then(|name| self.entries.iter().position(|e| e.name == name)) {
-                self.selected = at;
+                self.select(at);
             }
         }
     }
@@ -102,11 +109,12 @@ impl Gui {
 
     pub(super) fn chooser_key(&mut self, name: &str) {
         let Some(chooser) = &mut self.chooser else { return };
-        let last = chooser.entries.len().saturating_sub(1);
         match name {
             "escape" | "q" => self.chooser = None,
-            "j" | "down" => chooser.selected = (chooser.selected + 1).min(last),
-            "k" | "up" => chooser.selected = chooser.selected.saturating_sub(1),
+            "j" | "down" => chooser.select(chooser.selected + 1),
+            "k" | "up" => chooser.select(chooser.selected.saturating_sub(1)),
+            "pagedown" => chooser.select(chooser.selected.saturating_add_signed(PAGE)),
+            "pageup" => chooser.select(chooser.selected.saturating_add_signed(-PAGE)),
             "h" | "left" | "backspace" => chooser.up(),
             "o" => {
                 let dir = chooser.dir.clone();
@@ -176,7 +184,7 @@ impl Gui {
             .child(div().text_color(palette.muted).child(hint))
             .child(div().text_color(palette.accent).child(chooser.dir.display().to_string()))
             .when_some(chooser.error.clone(), |card, error| card.child(div().text_color(palette.warning).child(error)))
-            .child(div().id("chooser-list").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(rows).children(empty))
+            .child(div().id("chooser-list").track_scroll(&chooser.scroll).flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(rows).children(empty))
             .child(
                 div()
                     .flex()
@@ -200,6 +208,6 @@ impl Gui {
                         cx.notify();
                     }))),
             )
-            .child(div().text_xs().text_color(palette.muted).child("Up Down choose  ·  Enter open  ·  Backspace up  ·  o use this folder  ·  Esc cancel"))
+            .child(div().text_xs().text_color(palette.muted).child("↑ ↓ choose  ·  PgUp PgDn page  ·  Enter open  ·  Backspace up  ·  o use this folder  ·  Esc cancel"))
     }
 }

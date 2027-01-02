@@ -25,7 +25,7 @@ use gpui::{
 
 use clap::Parser;
 
-use crate::browser::{Browser, ExportController, ExportMenu, PAGE, Row, SEEK_STEP, VOLUME_STEP, is_animating, tick_meters};
+use crate::browser::{Browser, ExportController, ExportMenu, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, shortcut, tick_meters};
 use crate::deck::Deck;
 use crate::options::Global;
 use crate::spectrum::Spectrum;
@@ -418,7 +418,12 @@ impl Gui {
         let keystroke = &event.keystroke;
         let command = keystroke.modifiers.control || keystroke.modifiers.platform;
         let name = key_name(keystroke);
-        if command && name == "q" {
+        // Keep the platform copy chord separate from the terminal interrupt.
+        if keystroke.modifiers.platform && name == "c" {
+            return;
+        }
+        let action = name.parse::<char>().ok().and_then(|key| shortcut(key, command));
+        if command && action == Some(Shortcut::Quit) {
             cx.quit();
         } else if let Some(field) = self.editing {
             self.edit_key(field, keystroke, command, cx);
@@ -428,7 +433,15 @@ impl Gui {
             self.help = false;
         } else if self.export.menu().is_some() {
             self.export_key(name);
-        } else if !self.browse_key_with_event(name, keystroke, cx) {
+        } else if let Some(action) = action {
+            match action {
+                Shortcut::Quit => cx.quit(),
+                Shortcut::Search => self.editing = Some(Field::Filter),
+                Shortcut::Mute => self.deck.set_muted(!self.deck.muted()),
+                Shortcut::Repeat => self.toggle_loop(),
+                Shortcut::ExportFolder => self.browse_for(Target::Export),
+            }
+        } else if command || !self.browse_key(name) {
             return;
         }
         cx.stop_propagation();
@@ -476,7 +489,7 @@ impl Gui {
     }
 
     /// The browser's keys, as in the terminal browser. Returns whether the key was used.
-    fn browse_key_with_event(&mut self, name: &str, _keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
+    fn browse_key(&mut self, name: &str) -> bool {
         match name {
             "D" => {
                 self.show_all_dupes = !self.show_all_dupes;
@@ -484,7 +497,6 @@ impl Gui {
                 self.message = if self.show_all_dupes { "Show all duplicates".to_string() } else { "Group duplicates".to_string() };
                 return true;
             }
-            "q" => cx.quit(),
             "j" | "down" => self.move_by(1),
             "k" | "up" => self.move_by(-1),
             "pagedown" | "d" => self.move_by(PAGE),
@@ -504,8 +516,6 @@ impl Gui {
             "[" => self.seek_by(-SEEK_STEP),
             "+" | "=" => self.deck.set_volume(self.deck.volume() + VOLUME_STEP),
             "-" => self.deck.set_volume(self.deck.volume() - VOLUME_STEP),
-            "M" => self.deck.set_muted(!self.deck.muted()),
-            "m" => self.toggle_loop(),
             "c" => self.continuous = !self.continuous,
             "n" | ">" => self.step_item(true),
             "N" | "<" | "b" => self.step_item(false),
@@ -513,7 +523,6 @@ impl Gui {
                 self.playable_only = !self.playable_only;
                 self.rebuild();
             }
-            "/" => self.editing = Some(Field::Filter),
             "escape" => {
                 if let Some(message) = self.export.cancel_running() {
                     self.message = message;
