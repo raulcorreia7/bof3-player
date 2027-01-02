@@ -42,13 +42,17 @@ bin/bof3player-gui -i "Breath of Fire III (USA).cue"
 ```
 
 On Linux, gpui needs the Wayland or X11, xkbcommon, fontconfig and Vulkan development packages.
-The window takes the same switches as `bof3player`. `--mute` starts with the sound off; click the speaker or press `M` to turn it on.
+The window takes the same switches as `bof3player`. `--mute` starts with the sound off; click the speaker or press `m` to turn it on.
 
 The window shows the disc or folder in use. When no game data opens, it says what failed, lists
 the places it tried and opens a chooser. Browse folders, then pick a `.cue` sheet, a disc image or
 a folder of extracted files. Browse does the same at any time, and Change in the export menu picks
 the export folder. You can also type a path in the game data box and press Open. Press `?` in
 either browser (`bof3player-tui` or `bof3player-gui`) to list all keybindings.
+
+Both browsers use `m` for mute, `r` for repeat and `c` for continuous playback.
+Search with `/` or `Ctrl+F`. Press `e` to export or `Shift+E` to choose the export folder.
+Use `PageUp` and `PageDown` in the catalog or chooser. Quit with `Ctrl+Q` or `Ctrl+C`.
 
 ## Names file
 

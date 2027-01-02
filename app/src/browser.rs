@@ -23,6 +23,26 @@ pub const PAGE: isize = 15;
 /// Most search hits listed.
 const MAX_HITS: usize = 5000;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Shortcut {
+    Quit,
+    Search,
+    Mute,
+    Repeat,
+    ExportFolder,
+}
+
+pub(crate) fn shortcut(key: char, command: bool) -> Option<Shortcut> {
+    match (command, key) {
+        (true, 'q' | 'c') | (false, 'q') => Some(Shortcut::Quit),
+        (true, 'f') | (false, '/') => Some(Shortcut::Search),
+        (false, 'm' | 'M') => Some(Shortcut::Mute),
+        (false, 'r') => Some(Shortcut::Repeat),
+        (false, 'E') => Some(Shortcut::ExportFolder),
+        _ => None,
+    }
+}
+
 /// The keys listed by the help overlay in both browsers.
 pub const HELP: [(&str, &str); 19] = [
     ("Space", "Play or pause"),
@@ -34,16 +54,16 @@ pub const HELP: [(&str, &str); 19] = [
     ("n N", "Next or previous playable item"),
     ("[ ]", "Seek 5 s back or forward"),
     ("+ -", "Volume"),
-    ("m", "Loop the track"),
-    ("M", "Mute or unmute"),
+    ("r", "Repeat the track"),
+    ("m", "Mute or unmute"),
     ("c", "Play on when an item ends"),
-    ("/", "Filter (Enter keeps it, Esc clears it)"),
+    ("/  Ctrl+F", "Filter (Enter keeps it, Esc clears it)"),
     ("a", "All items, or playable items only"),
     ("D", "Group duplicates, or show all copies"),
     ("s  Esc", "Stop"),
     ("w", "Save the item as WAV"),
-    ("e  x X", "Export menu, native file, or sequence package"),
-    ("?  q", "Help, quit"),
+    ("e E  x X", "Export, folder, native file, sequence package"),
+    ("?  q Ctrl+Q/C", "Help, quit"),
 ];
 
 /// The display label of an item: its title or name, else its id.
@@ -489,4 +509,23 @@ pub fn tick_meters(deck: &Deck, meters: &mut (f32, f32), spectrum: &mut Spectrum
 /// Whether audio, meters, spectrum or an export is actively moving.
 pub fn is_animating(deck: &Deck, meters: (f32, f32), spectrum: &Spectrum, saving: bool) -> bool {
     saving || (deck.is_loaded() && !deck.paused()) || meters != (0.0, 0.0) || spectrum.levels.iter().chain(&spectrum.caps).any(|&v| v > 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Shortcut::*, shortcut};
+
+    #[test]
+    fn browser_commands_keep_media_and_modified_keys_distinct() {
+        for (key, action) in [('m', Mute), ('M', Mute), ('r', Repeat), ('E', ExportFolder), ('/', Search), ('q', Quit)] {
+            assert_eq!(shortcut(key, false), Some(action));
+        }
+        assert_eq!(shortcut('f', true), Some(Search));
+        for key in ['c', 'q'] {
+            assert_eq!(shortcut(key, true), Some(Quit));
+        }
+        assert_eq!(shortcut('c', false), None);
+        assert_eq!(shortcut('e', false), None);
+        assert_eq!(shortcut('r', true), None);
+    }
 }

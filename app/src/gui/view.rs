@@ -333,7 +333,7 @@ impl Gui {
             .items_center()
             .gap_4()
             .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_color(if is_problem { palette.danger } else { palette.muted }).child(text))
-            .child(div().text_color(palette.muted).child("Space play  ·  Enter play  ·  ↑ ↓ move  ·  n b next prev  ·  / filter  ·  e export  ·  ? help"))
+            .child(div().text_color(palette.muted).child("Space play  ·  m mute  ·  r repeat  ·  / filter  ·  e export  ·  E folder  ·  ? help"))
     }
 
     fn help_card() -> Div {
