@@ -67,7 +67,7 @@ const V_RIN: usize = 31;
 
 /// Which delay-line timing the unit uses.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum ReverbModel {
+pub enum Model {
     /// Hardware timing from psx-spx: address registers count 8-byte units and
     /// the buffer address advances once per 22.05 kHz cycle.
     #[default]
@@ -79,7 +79,7 @@ pub enum ReverbModel {
     Legacy,
 }
 
-impl ReverbModel {
+impl Model {
     const fn unit(self) -> u32 {
         match self {
             Self::Hardware => ADDRESS_UNIT,
@@ -147,7 +147,7 @@ pub(crate) struct Reverb {
     pow2_span: bool,
     work_clean: bool,
     has_neg_tap: bool,
-    model: ReverbModel,
+    model: Model,
     gains: Gains,
     left: [u32; TAPS],
     right: [u32; TAPS],
@@ -370,7 +370,7 @@ impl Reverb {
             pow2_span: false,
             work_clean: false,
             has_neg_tap: false,
-            model: ReverbModel::Hardware,
+            model: Model::Hardware,
             gains: Gains::default(),
             left: [0; TAPS],
             right: [0; TAPS],
@@ -406,7 +406,7 @@ impl Reverb {
     }
 
     /// Choose the delay-line timing; call before the first sample.
-    pub(crate) fn set_model(&mut self, model: ReverbModel) {
+    pub(crate) fn set_model(&mut self, model: Model) {
         self.model = model;
         self.recompute();
     }
@@ -500,7 +500,7 @@ impl Reverb {
             return;
         }
         let span = u64::from(self.pair_span);
-        if self.model == ReverbModel::Legacy {
+        if self.model == Model::Legacy {
             out.fill((0, 0));
             self.out = (0, 0);
             self.tick = self.tick.wrapping_add(n as u32);
@@ -573,7 +573,7 @@ impl Reverb {
     pub(crate) fn process(&mut self, ram: &mut [u8], input_left: i32, input_right: i32) -> (i32, i32) {
         let right_turn = self.tick & 1 == 1;
         self.tick = self.tick.wrapping_add(1);
-        if self.model == ReverbModel::Legacy {
+        if self.model == Model::Legacy {
             return self.process_legacy_sample(ram, input_left, input_right);
         }
         self.process_hardware_side(ram, if right_turn { input_right } else { input_left }, right_turn)
@@ -593,7 +593,7 @@ impl Reverb {
         }
         if self.work_clean {
             let tick0 = self.tick;
-            let legacy = self.model == ReverbModel::Legacy;
+            let legacy = self.model == Model::Legacy;
             let active = send.iter().enumerate().any(|(i, &(l, r))| {
                 if legacy {
                     mul_gain(l, g.v_lin) != 0 || mul_gain(r, g.v_rin) != 0
@@ -609,7 +609,7 @@ impl Reverb {
             }
             self.work_clean = false;
         }
-        if self.model == ReverbModel::Legacy {
+        if self.model == Model::Legacy {
             self.process_block_legacy(ram, send, out);
             return;
         }
@@ -738,12 +738,12 @@ mod tests {
         enabled: bool,
         tick: u32,
         out: (i32, i32),
-        model: ReverbModel,
+        model: Model,
     }
 
     impl RefReverb {
         fn new(base: u32) -> Self {
-            Self { regs: [0; 32], base, cursor: base, out_left: 0, out_right: 0, enabled: false, tick: 0, out: (0, 0), model: ReverbModel::Hardware }
+            Self { regs: [0; 32], base, cursor: base, out_left: 0, out_right: 0, enabled: false, tick: 0, out: (0, 0), model: Model::Hardware }
         }
 
         fn set_base(&mut self, base: u32) {
@@ -801,7 +801,7 @@ mod tests {
         fn process(&mut self, ram: &mut [u8], input_left: i32, input_right: i32) -> (i32, i32) {
             let right_turn = self.tick & 1 == 1;
             self.tick = self.tick.wrapping_add(1);
-            if self.model == ReverbModel::Legacy {
+            if self.model == Model::Legacy {
                 let lin = self.mul(input_left, self.regs[V_LIN]);
                 let rin = self.mul(input_right, self.regs[V_RIN]);
                 self.reflect(ram, lin, M_LSAME, D_LSAME);
@@ -881,7 +881,7 @@ mod tests {
         let inputs = seeded_inputs(600, 0xCAFE_BABE);
         let init_ram = seeded_ram(0x1234_5678);
 
-        for model in [ReverbModel::Hardware, ReverbModel::Legacy] {
+        for model in [Model::Hardware, Model::Legacy] {
             for base in bases {
                 for (preset_idx, preset) in REVERB_PRESETS.iter().enumerate() {
                     let (mut r_ram, mut o_ram, mut b_ram) = (init_ram.clone(), init_ram.clone(), init_ram.clone());
@@ -925,7 +925,7 @@ mod tests {
     #[test]
     fn differential_register_updates_negative_deltas_and_wrap_boundaries() {
         let init_ram = seeded_ram(0xDEAD_BEEF);
-        for model in [ReverbModel::Hardware, ReverbModel::Legacy] {
+        for model in [Model::Hardware, Model::Legacy] {
             for base in [0x7FF00, 0x7FF02, 0x7FFFA, 0x73210, 0x78000] {
                 let (mut r_ram, mut o_ram, mut b_ram) = (init_ram.clone(), init_ram.clone(), init_ram.clone());
                 let mut r = RefReverb::new(base);

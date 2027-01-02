@@ -151,4 +151,37 @@ impl File {
         let (image, _) = Block::read(bytes, at)?;
         Ok(Self { mode, clut, image })
     }
+
+    /// Decodes the image block into tightly packed RGBA8888 pixels using `clut_row` for indexed modes.
+    #[cfg(feature = "std")]
+    pub fn decode_rgba8(&self, clut_row: usize) -> (u32, u32, Vec<u8>) {
+        let height = u32::from(self.image.height);
+        let (width, rgba) = match self.mode {
+            Mode::Four | Mode::Eight => {
+                let bits = if self.mode == Mode::Four { 4 } else { 8 };
+                let pixels_per_word = 16 / bits;
+                let mask = (1u16 << bits) - 1;
+                let clut = self.clut.as_ref().expect("indexed TIM has CLUT");
+                let row_start = clut_row * usize::from(clut.width);
+                let width = u32::from(self.image.width) * pixels_per_word as u32;
+                let mut out = Vec::with_capacity((width * height * 4) as usize);
+                for &word in &self.image.words {
+                    for lane in 0..pixels_per_word {
+                        let idx = usize::from((word >> (lane * bits)) & mask);
+                        out.extend_from_slice(&super::clut::word_to_view(clut.words[row_start + idx]));
+                    }
+                }
+                (width, out)
+            }
+            Mode::Fifteen => {
+                let width = u32::from(self.image.width);
+                let mut out = Vec::with_capacity((width * height * 4) as usize);
+                for &word in &self.image.words {
+                    out.extend_from_slice(&super::clut::word_to_view(word));
+                }
+                (width, out)
+            }
+        };
+        (width, height, rgba)
+    }
 }

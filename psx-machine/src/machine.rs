@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::bios::{KERNEL_END, Kernel};
 use crate::bus::{Bus, physical};
 use crate::cpu::{Cpu, cop0};
-use crate::disc::{Disc, ImageDisc};
+use crate::disc::{Disc, Image};
 use crate::exe::{Executable, SystemConfig};
 use crate::memcard;
 use crate::{Error, Halt};
@@ -74,7 +74,7 @@ impl Machine {
     /// [`Error::Disc`] when the image cannot be read, [`Error::Boot`] when `SYSTEM.CNF` or the
     /// executable is missing or malformed.
     pub fn boot_image(path: impl AsRef<Path>) -> Result<Self, Error> {
-        let mut disc = ImageDisc::open(path)?;
+        let mut disc = Image::open(path)?;
         let image = disc.image_mut();
         let entries = image.entries()?;
         let find = |name: &str| entries.iter().find(|entry| entry.path.to_string_lossy().eq_ignore_ascii_case(name)).cloned();

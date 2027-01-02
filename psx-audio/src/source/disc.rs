@@ -25,7 +25,7 @@ struct AudioTrack {
 /// Raw 2352-byte and plain 2048-byte images are understood. XA streams
 /// (`*.STR`) are exposed as 2336-byte sectors; the audio track, when known, is
 /// the pseudo file `CDDA/TRACKnn.RAW` of raw 2352-byte sectors.
-pub struct DiscSource {
+pub struct Disc {
     image: Arc<Mutex<Image>>,
     entries: Vec<Entry>,
     raw: bool,
@@ -33,9 +33,9 @@ pub struct DiscSource {
     label: String,
 }
 
-impl std::fmt::Debug for DiscSource {
+impl std::fmt::Debug for Disc {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DiscSource").field("label", &self.label).finish_non_exhaustive()
+        f.debug_struct("Disc").field("label", &self.label).finish_non_exhaustive()
     }
 }
 
@@ -43,7 +43,7 @@ fn cd_error(error: psx_cd::Error) -> Error {
     Error::io(error.to_string())
 }
 
-impl DiscSource {
+impl Disc {
     /// Open a disc from a `.cue` file, an image file, or a directory that holds one.
     ///
     /// # Errors
@@ -133,7 +133,7 @@ impl Blob for FileBlob {
     }
 }
 
-impl Source for DiscSource {
+impl Source for Disc {
     fn list(&self) -> Result<Vec<String>> {
         let mut files: Vec<String> = self.entries.iter().filter(|entry| !entry.is_directory).map(|entry| entry.path.to_string_lossy().replace('\\', "/")).collect();
         if let Some(audio) = &self.audio {

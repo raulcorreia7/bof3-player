@@ -356,12 +356,12 @@ impl Browser {
     }
 
     /// Load item `index` into `deck`.
-    pub fn play(&self, index: usize, options: PlayerOptions, looping: bool, deck: &Deck) -> Result<(), String> {
+    pub fn play(&self, index: usize, options: PlayerOptions, looping: bool, deck: &Deck) -> crate::Result<()> {
         let item = self.item(index);
         if !item.playable {
-            return Err(format!("{} carries no audio: {}", item.id, item.detail));
+            return Err(crate::Error::Invalid(format!("{} carries no audio: {}", item.id, item.detail)));
         }
-        let mut player = self.library.player_owned(item, options).map_err(|error| format!("Cannot play {}: {error}.", item.id))?;
+        let mut player = self.library.player_owned(item, options).map_err(|error| crate::Error::Invalid(format!("Cannot play {}: {error}.", item.id)))?;
         if looping {
             player.set_loop(Loop::Forever);
         }
@@ -379,6 +379,19 @@ pub struct ExportMenu {
     /// Offered formats and their resolved output paths.
     pub rows: Vec<(Format, PathBuf)>,
     /// Number of loop plays for rendered formats.
+    pub loops: Option<u32>,
+    /// Ogg Vorbis quality preset.
+    pub quality: OggQuality,
+}
+
+/// Parameters controlling a rendered export job.
+#[derive(Debug, Clone, Copy)]
+pub struct SaveRequest {
+    /// Fade-out duration in seconds.
+    pub fade: f64,
+    /// Target export format.
+    pub format: ExportFormat,
+    /// Optional loop count override.
     pub loops: Option<u32>,
     /// Ogg Vorbis quality preset.
     pub quality: OggQuality,
@@ -408,9 +421,9 @@ impl ExportController {
     }
 
     /// Open the export menu for `item_index`.
-    pub fn open(&mut self, item_index: usize, item: &Item, dir: &Path, loops: Option<u32>) -> Result<(), String> {
+    pub fn open(&mut self, item_index: usize, item: &Item, dir: &Path, loops: Option<u32>) -> crate::Result<()> {
         if self.save.is_some() {
-            return Err("An export is running.".to_string());
+            return Err(crate::Error::Invalid("An export is running.".to_string()));
         }
         let rows = Format::for_media_type(item.media_type).iter().map(|&format| (format, export_path(dir, item, format.extension()))).collect();
         self.menu = Some(ExportMenu { item: item_index, selected: 0, rows, loops, quality: OggQuality::Normal });
@@ -457,19 +470,18 @@ impl ExportController {
         let item = &library.catalog().items()[menu.item];
         let (format, _) = menu.rows[menu.selected];
         if let Some(export_format) = format.export_format() {
-            self.start_save(library, item, options, dir, fade, export_format, menu.loops, menu.quality)
+            self.start_save(library, item, options, dir, SaveRequest { fade, format: export_format, loops: menu.loops, quality: menu.quality })
         } else {
             self.export_native(library, item, dir, format == Format::Sequence)
         }
     }
 
     /// Start a rendered audio export into `dir`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn start_save(&mut self, library: &Library<'_>, item: &Item, options: PlayerOptions, dir: &Path, fade: f64, format: ExportFormat, loops: Option<u32>, quality: OggQuality) -> String {
+    pub fn start_save(&mut self, library: &Library<'_>, item: &Item, options: PlayerOptions, dir: &Path, req: SaveRequest) -> String {
         if self.save.is_some() {
             return "An export is running.".to_string();
         }
-        let export = ExportOptions { loops, fade, format, quality: quality.quality(), seconds: None };
+        let export = ExportOptions { loops: req.loops, fade: req.fade, format: req.format, quality: req.quality.quality(), seconds: None };
         match Save::start(library, item, options, dir, export) {
             Ok(save) => {
                 self.save = Some(save);

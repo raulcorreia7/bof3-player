@@ -17,13 +17,14 @@ use psx_formats::VAB_SAMPLE_RATE;
 use psx_formats::sep::{self, EventType, Package as Sep, Sequence};
 use psx_formats::vab::{Bank as Vab, Tone, Vag};
 
-use crate::player::Loop;
-use crate::spu::{self, ADDRESS_UNIT, PITCH_MAX, PITCH_ONE, PITCH_TABLE, REVERB_AREA_START, ReverbModel, Spu, VOICE_COUNT, VoiceSetup};
+use crate::player::{Engine, Loop};
+use crate::spu::reverb::Model;
+use crate::spu::{self, ADDRESS_UNIT, PITCH_MAX, PITCH_ONE, PITCH_TABLE, REVERB_AREA_START, Spu, VOICE_COUNT, VoiceSetup};
 use crate::spu::{PRESET_ROOM, REVERB_PRESETS};
 use crate::{emi_error, emi_find};
 
 /// Stereo output.
-pub(crate) const CHANNELS: u32 = 2;
+const CHANNELS: u32 = 2;
 /// Seconds of release tail after the last event.
 pub(crate) const TAIL_SECONDS: i64 = 2;
 /// Mixer values travel as 7 bits.
@@ -44,7 +45,7 @@ const SEEK_CHUNK_FRAMES: usize = 2048;
 /// its own reset (`rewind` or `start`).
 macro_rules! seek_body {
     ($reset:ident) => {
-        pub fn seek(&mut self, seconds: f64) -> Result<()> {
+        fn seek(&mut self, seconds: f64) -> Result<()> {
             let seconds = if seconds > 0.0 { seconds.min(self.duration()) } else { 0.0 };
             let target = (seconds * f64::from(VAB_SAMPLE_RATE)) as i64;
             if target < self.frame {
@@ -343,7 +344,7 @@ pub(crate) struct MusicEngine {
     events: Vec<NoteEvent>,
     window: LoopWindow,
     spu: Spu,
-    model: ReverbModel,
+    model: Model,
     voices: [Option<VoiceState>; VOICE_COUNT],
     frame: i64,
     total_frames: i64,
@@ -356,7 +357,7 @@ pub(crate) struct MusicEngine {
 
 impl MusicEngine {
     /// Prepare sequence `sequence` (index into the SEP file) of an archive.
-    pub(crate) fn new(archive: &[u8], sequence: u32, model: ReverbModel) -> Result<Self> {
+    pub(crate) fn new(archive: &[u8], sequence: u32, model: Model) -> Result<Self> {
         let emi = EmiArchive::parse(archive).map_err(emi_error)?;
         let header = emi_find(&emi, archive, TYPE_VAB_HEADER, 0)?;
         let body = emi_find(&emi, archive, TYPE_VAB_BODY, 0)?;
@@ -392,23 +393,6 @@ impl MusicEngine {
         Ok(engine)
     }
 
-    pub(crate) fn duration(&self) -> f64 {
-        self.total_frames as f64 / f64::from(VAB_SAMPLE_RATE)
-    }
-
-    pub(crate) fn position(&self) -> f64 {
-        self.frame as f64 / f64::from(VAB_SAMPLE_RATE)
-    }
-
-    pub(crate) fn loop_window(&self) -> Option<(f64, f64)> {
-        self.window.exists().then(|| (self.window.start_frame as f64 / f64::from(VAB_SAMPLE_RATE), self.window.end_frame as f64 / f64::from(VAB_SAMPLE_RATE)))
-    }
-
-    pub(crate) fn set_loop(&mut self, mode: Loop) {
-        self.loop_mode = mode;
-        self.loops_left = if let Loop::Times(n) = mode { n } else { 0 };
-    }
-
     fn wraps(&self) -> bool {
         self.loop_mode == Loop::Forever || self.loops_left > 0
     }
@@ -431,35 +415,6 @@ impl MusicEngine {
         configure_spu(&mut self.spu, &self.bank.body)
     }
 
-    /// Fill `out` (interleaved stereo); returns frames written, 0 at the end.
-    pub(crate) fn render(&mut self, out: &mut [i16]) -> Result<usize> {
-        let requested = out.len() / CHANNELS as usize;
-        let mut written = 0;
-        while written < requested {
-            if self.wraps() && self.frame >= self.loop_end() {
-                self.jump_to_loop_start();
-                if self.loop_mode != Loop::Forever {
-                    self.loops_left -= 1;
-                }
-                continue;
-            }
-            let mut chunk = requested - written;
-            if self.wraps() {
-                let until_wrap = self.loop_end() - self.frame;
-                if until_wrap > 0 && (until_wrap as usize) < chunk {
-                    chunk = until_wrap as usize;
-                }
-            }
-            let slice = &mut out[written * 2..(written + chunk) * 2];
-            let filled = self.pump(slice);
-            if filled == 0 {
-                break;
-            }
-            written += filled;
-        }
-        Ok(written)
-    }
-
     /// The driver's loop is a jump of its tick clock, not a restart: only the
     /// event cursor moves, the SPU keeps playing the voices sounding at the seam.
     fn jump_to_loop_start(&mut self) {
@@ -470,8 +425,6 @@ impl MusicEngine {
         self.frame = self.loop_begin();
         self.next_event = if self.window.exists() { self.window.start_event } else { 0 };
     }
-
-    seek_body!(rewind);
 
     fn pump(&mut self, out: &mut [i16]) -> usize {
         let requested = out.len() / 2;
@@ -656,12 +609,70 @@ impl MusicEngine {
     }
 }
 
+impl Engine for MusicEngine {
+    /// Fill `out` (interleaved stereo); returns frames written, 0 at the end.
+    fn render(&mut self, out: &mut [i16]) -> Result<usize> {
+        let requested = out.len() / CHANNELS as usize;
+        let mut written = 0;
+        while written < requested {
+            if self.wraps() && self.frame >= self.loop_end() {
+                self.jump_to_loop_start();
+                if self.loop_mode != Loop::Forever {
+                    self.loops_left -= 1;
+                }
+                continue;
+            }
+            let mut chunk = requested - written;
+            if self.wraps() {
+                let until_wrap = self.loop_end() - self.frame;
+                if until_wrap > 0 && (until_wrap as usize) < chunk {
+                    chunk = until_wrap as usize;
+                }
+            }
+            let slice = &mut out[written * 2..(written + chunk) * 2];
+            let filled = self.pump(slice);
+            if filled == 0 {
+                break;
+            }
+            written += filled;
+        }
+        Ok(written)
+    }
+
+    seek_body!(rewind);
+
+    fn rate(&self) -> u32 {
+        VAB_SAMPLE_RATE
+    }
+
+    fn channels(&self) -> u32 {
+        CHANNELS
+    }
+
+    fn duration(&self) -> f64 {
+        self.total_frames as f64 / f64::from(VAB_SAMPLE_RATE)
+    }
+
+    fn position(&self) -> f64 {
+        self.frame as f64 / f64::from(VAB_SAMPLE_RATE)
+    }
+
+    fn loop_window(&self) -> Option<(f64, f64)> {
+        self.window.exists().then(|| (self.window.start_frame as f64 / f64::from(VAB_SAMPLE_RATE), self.window.end_frame as f64 / f64::from(VAB_SAMPLE_RATE)))
+    }
+
+    fn set_loop(&mut self, mode: Loop) {
+        self.loop_mode = mode;
+        self.loops_left = if let Loop::Times(n) = mode { n } else { 0 };
+    }
+}
+
 /// One VAG played as a `sample:` item.
 pub(crate) struct SampleEngine {
     bank: Bank,
     vag_index: u32,
     spu: Spu,
-    model: ReverbModel,
+    model: Model,
     pass_frames: i64,
     frame: i64,
     total_frames: i64,
@@ -669,7 +680,7 @@ pub(crate) struct SampleEngine {
 }
 
 impl SampleEngine {
-    pub(crate) fn new(archive: &[u8], bank: usize, vag_index: u32, model: ReverbModel) -> Result<Self> {
+    pub(crate) fn new(archive: &[u8], bank: usize, vag_index: u32, model: Model) -> Result<Self> {
         let emi = EmiArchive::parse(archive).map_err(emi_error)?;
         let bank = Bank::from_emi(&emi, archive, bank)?;
         let vag = *bank.vags.get(vag_index as usize).filter(|_| vag_index != 0).ok_or_else(|| Error::invalid(format!("VAG {vag_index} is out of range for this bank")))?;
@@ -717,18 +728,6 @@ impl SampleEngine {
         Ok(())
     }
 
-    pub(crate) fn duration(&self) -> f64 {
-        self.total_frames as f64 / f64::from(VAB_SAMPLE_RATE)
-    }
-
-    pub(crate) fn position(&self) -> f64 {
-        self.frame as f64 / f64::from(VAB_SAMPLE_RATE)
-    }
-
-    pub(crate) fn render(&mut self, out: &mut [i16]) -> Result<usize> {
-        Ok(self.pump(out))
-    }
-
     fn pump(&mut self, out: &mut [i16]) -> usize {
         let remaining = self.total_frames - self.frame;
         if remaining <= 0 {
@@ -748,6 +747,28 @@ impl SampleEngine {
         self.frame += frames as i64;
         frames
     }
+}
+
+impl Engine for SampleEngine {
+    fn render(&mut self, out: &mut [i16]) -> Result<usize> {
+        Ok(self.pump(out))
+    }
 
     seek_body!(start);
+
+    fn rate(&self) -> u32 {
+        VAB_SAMPLE_RATE
+    }
+
+    fn channels(&self) -> u32 {
+        CHANNELS
+    }
+
+    fn duration(&self) -> f64 {
+        self.total_frames as f64 / f64::from(VAB_SAMPLE_RATE)
+    }
+
+    fn position(&self) -> f64 {
+        self.frame as f64 / f64::from(VAB_SAMPLE_RATE)
+    }
 }

@@ -68,12 +68,12 @@ fn encode(width: u32, height: u32, color: ColorType, depth: BitDepth, palette: O
 }
 
 /// An 8-bit RGBA PNG over `width * height` pixels of four bytes each.
-pub fn rgba_png(width: u32, height: u32, pixels: &[u8]) -> Vec<u8> {
+pub fn rgba(width: u32, height: u32, pixels: &[u8]) -> Vec<u8> {
     encode(width, height, ColorType::Rgba, BitDepth::Eight, None, pixels)
 }
 
 /// A 16-bit grayscale PNG over `width * height` big-endian samples.
-pub fn gray16_png(width: u32, height: u32, samples: &[u8]) -> Vec<u8> {
+pub fn gray16(width: u32, height: u32, samples: &[u8]) -> Vec<u8> {
     encode(width, height, ColorType::Grayscale, BitDepth::Sixteen, None, samples)
 }
 
@@ -85,7 +85,7 @@ pub fn gray16_png(width: u32, height: u32, samples: &[u8]) -> Vec<u8> {
 ///
 /// Panics if `bits` is not 4 or 8, or if `indices` is not `width * height` long.
 /// Callers size both.
-pub fn indexed_png(width: u32, height: u32, bits: u8, colors: &[[u8; 4]], indices: &[u8]) -> Vec<u8> {
+pub fn indexed(width: u32, height: u32, bits: u8, colors: &[[u8; 4]], indices: &[u8]) -> Vec<u8> {
     let depth = match bits {
         4 => BitDepth::Four,
         8 => BitDepth::Eight,

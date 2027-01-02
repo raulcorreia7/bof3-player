@@ -14,6 +14,6 @@ pub mod spu;
 
 pub use error::{Error, Result};
 pub use player::{Engine, Loop, Player, XaStream};
-pub use source::{Blob, CallbackSource, MemorySource, Source};
+pub use source::{Blob, Callback, Memory, Source};
 #[cfg(feature = "std")]
-pub use source::{DiscSource, FolderSource, ReaderBlob};
+pub use source::{Disc, Folder, Reader};

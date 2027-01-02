@@ -19,6 +19,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Padding, Paragraph, Wrap};
 
+use crate::browser::SaveRequest;
 use crate::cli::Global;
 use crate::cli::audio::Deck;
 use crate::cli::commands::{clock, music_length, open_library};
@@ -131,7 +132,7 @@ impl App {
                 self.current = Some(index);
                 self.message = format!("playing {}", self.item(index).id);
             }
-            Err(error) => self.message = error,
+            Err(error) => self.message = error.to_string(),
         }
     }
 
@@ -161,7 +162,7 @@ impl App {
         let Some(index) = self.browser.selected_item() else { return };
         let directory = self.global.exports();
         let fade = self.global.fade.unwrap_or(10.0);
-        self.message = self.export.start_save(self.browser.library(), self.browser.item(index), self.global.player_options(), &directory, fade, format, loops, quality);
+        self.message = self.export.start_save(self.browser.library(), self.browser.item(index), self.global.player_options(), &directory, SaveRequest { fade, format, loops, quality });
     }
 
     fn export_native(&mut self, sequence: bool) {
@@ -177,7 +178,7 @@ impl App {
         let directory = self.global.exports();
         match self.export.open(index, self.browser.item(index), &directory, self.global.loops) {
             Ok(()) => self.help = false,
-            Err(error) => self.message = error,
+            Err(error) => self.message = error.to_string(),
         }
     }
 
@@ -925,54 +926,68 @@ fn draw_export_menu(frame: &mut Frame<'_>, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(lines).block(Block::default().borders(Borders::ALL).padding(Padding::uniform(1)).title(" Export ")), rect);
 }
 
-/// Run the browser until the user quits.
-pub fn run(global: &Global, naming: &dyn Naming) -> Result<ExitCode, String> {
-    let mut global = global.clone();
-    let library = loop {
-        match open_library(&global, naming) {
-            Ok(library) => break library,
-            Err(error) => match super::pick::pick_data(&error)? {
+fn open_or_pick(global: &mut Global, naming: &dyn Naming) -> crate::Result<Option<Arc<Library<'static>>>> {
+    loop {
+        match open_library(global, naming) {
+            Ok(library) => return Ok(Some(library)),
+            Err(error) => match super::pick::pick_data(&error.to_string())? {
                 Some(path) => global.dir = Some(path),
-                None => return Ok(ExitCode::SUCCESS),
+                None => return Ok(None),
             },
         }
+    }
+}
+
+fn drain_events(app: &mut App, frame: Duration, drawn: Instant) -> std::io::Result<()> {
+    let mut wait = frame.saturating_sub(drawn.elapsed());
+    while !app.quit && !app.choose_folder && event::poll(wait)? {
+        wait = match event::read()? {
+            Event::Key(key) => {
+                app.message.clear();
+                app.on_key(key);
+                Duration::ZERO
+            }
+            Event::Resize(..) => Duration::ZERO,
+            _ => frame.saturating_sub(drawn.elapsed()),
+        };
+    }
+    Ok(())
+}
+
+fn pick_export_folder(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> crate::Result<()> {
+    let start = absolute(&app.global.export_dir);
+    match super::pick::pick_folder(terminal, "Choose the folder exports are written into.", &start)? {
+        super::pick::Choice::Selected(dir) => app.global.export_dir = dir,
+        super::pick::Choice::Quit => app.quit = true,
+        super::pick::Choice::Cancel => {}
+    }
+    Ok(())
+}
+
+/// Run the browser until the user quits.
+pub fn run(global: &Global, naming: &dyn Naming) -> crate::Result<ExitCode> {
+    let mut global = global.clone();
+    let Some(library) = open_or_pick(&mut global, naming)? else {
+        return Ok(ExitCode::SUCCESS);
     };
     let mut app = App::new(library, &global);
     let mut terminal = ratatui::init();
-    let result = (|| -> std::io::Result<()> {
+    let result = (|| -> crate::Result<()> {
         // Frames are paced from the last draw, so input waits at most until the next frame is due
         // and a key press draws at once. Idle, the loop wakes four times a second.
         while !app.quit {
             let drawn = Instant::now();
             terminal.draw(|f| draw(f, &mut app))?;
             let frame = if app.animating() { FRAME } else { IDLE_FRAME };
-            // Wait for the next frame or a key, then take every event already queued before the
-            // next draw, so held keys never fall behind. A resize draws at once.
-            let mut wait = frame.saturating_sub(drawn.elapsed());
-            while !app.quit && !app.choose_folder && event::poll(wait)? {
-                wait = match event::read()? {
-                    Event::Key(key) => {
-                        app.message.clear();
-                        app.on_key(key);
-                        Duration::ZERO
-                    }
-                    Event::Resize(..) => Duration::ZERO,
-                    _ => frame.saturating_sub(drawn.elapsed()),
-                };
-            }
+            drain_events(&mut app, frame, drawn)?;
             if std::mem::take(&mut app.choose_folder) {
-                let start = absolute(&app.global.export_dir);
-                match super::pick::pick_folder(&mut terminal, "Choose the folder exports are written into.", &start).map_err(std::io::Error::other)? {
-                    super::pick::Choice::Selected(dir) => app.global.export_dir = dir,
-                    super::pick::Choice::Quit => app.quit = true,
-                    super::pick::Choice::Cancel => {}
-                }
+                pick_export_folder(&mut terminal, &mut app)?;
             }
             app.tick();
         }
         Ok(())
     })();
     ratatui::restore();
-    result.map_err(|e| e.to_string())?;
+    result?;
     Ok(ExitCode::SUCCESS)
 }

@@ -314,11 +314,11 @@ impl Deck {
         Self { shared, _stream: None, device: "silent".into(), samples: Mutex::default() }
     }
 
-    fn open_device() -> Result<Self, String> {
+    fn open_device() -> crate::Result<Self> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("no output device")?;
+        let device = host.default_output_device().ok_or_else(|| crate::Error::Device("no output device".into()))?;
         let name = device.description().map_or_else(|_| "default output".to_string(), |d| d.to_string());
-        let config = device.default_output_config().map_err(|e| e.to_string())?;
+        let config = device.default_output_config().map_err(|e| crate::Error::Device(e.to_string()))?;
         let shared = Self::make_shared(config.sample_rate(), usize::from(config.channels()).max(1));
         let mut stream_config = config.config();
         stream_config.buffer_size = match config.buffer_size() {
@@ -348,10 +348,10 @@ impl Deck {
                     None,
                 )
             }
-            other => return Err(format!("unsupported device sample format {other}")),
+            other => return Err(crate::Error::Device(format!("unsupported device sample format {other}"))),
         }
-        .map_err(|e| e.to_string())?;
-        stream.play().map_err(|e| e.to_string())?;
+        .map_err(|e| crate::Error::Device(e.to_string()))?;
+        stream.play().map_err(|e| crate::Error::Device(e.to_string()))?;
         Ok(Self { shared, _stream: Some(stream), device: name, samples: Mutex::default() })
     }
 

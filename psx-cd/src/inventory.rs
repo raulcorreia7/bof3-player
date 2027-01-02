@@ -49,7 +49,7 @@ impl Span {
 
 /// Ordered spans for one CUE and its two distinct BIN files.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct TwoTrackInventory {
+pub struct TwoTrack {
     /// Entire cue sheet.
     pub cue: Span,
     /// Raw Mode 2 sectors in file order.
@@ -58,7 +58,7 @@ pub struct TwoTrackInventory {
     pub audio: Vec<Span>,
 }
 
-impl TwoTrackInventory {
+impl TwoTrack {
     /// Inventory a two-file sheet using file-relative code ranges. The caller must
     /// identify all executable bytes in ascending order per file. This assumes
     /// code lies in named files and does not infer a code map from disc bytes.

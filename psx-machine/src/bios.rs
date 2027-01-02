@@ -360,52 +360,72 @@ impl Machine {
 
     fn b0(&mut self, function: u8) -> Result<Flow, Halt> {
         let (a0, a1, a2, a3) = (self.arg(0), self.arg(1), self.arg(2), self.arg(3));
-        Ok(match function {
-            0x07 => {
-                self.deliver(a0, a1)?;
-                Flow::Return(1)
+        match function {
+            0x07..=0x0D => self.b0_event(function, a0, a1, a2, a3),
+            0x0E..=0x19 | 0x5B => Ok(self.b0_thread_pad(function, a0, a1, a2, a3)),
+            0x32..=0x36 | 0x41..=0x5D => self.b0_memcard(function, a0, a1, a2),
+            0x3D => {
+                self.kernel.tty.push(char::from(a0 as u8));
+                Ok(Flow::Return(a0))
             }
-            0x08 => {
-                let event = Event { class: a0, spec: a1, mode: a2, handler: a3, status: EVENT_DISABLED, open: true };
-                let index = match self.kernel.events.iter().position(|event| !event.open) {
-                    Some(index) => {
-                        self.kernel.events[index] = event;
-                        index
-                    }
-                    None => {
-                        self.kernel.events.push(event);
-                        self.kernel.events.len() - 1
-                    }
-                };
-                Flow::Return(0xF100_0000 | index as u32)
+            0x3F => {
+                let mut text = String::from_utf8_lossy(&self.string(a0)).into_owned();
+                text.push('\n');
+                self.kernel.tty.push_str(&text);
+                Ok(Flow::Return(1))
             }
-            0x09..=0x0D => {
-                let Some(event) = self.kernel.events.get_mut((a0 & 0xFFFF) as usize) else {
-                    return Ok(Flow::Return(0));
-                };
-                match function {
-                    0x09 => event.open = false,
-                    0x0A => {
-                        if event.status == EVENT_READY {
-                            event.status = EVENT_ENABLED;
-                        } else if event.status == EVENT_ENABLED {
-                            return Ok(Flow::Retry);
-                        } else {
-                            return Ok(Flow::Return(0));
-                        }
-                    }
-                    0x0B => {
-                        let ready = event.status == EVENT_READY;
-                        if ready {
-                            event.status = EVENT_ENABLED;
-                        }
-                        return Ok(Flow::Return(u32::from(ready)));
-                    }
-                    0x0C => event.status = EVENT_ENABLED,
-                    _ => event.status = EVENT_DISABLED,
+            _ => Err(self.unknown(0xB0, function)),
+        }
+    }
+
+    fn b0_event(&mut self, function: u8, a0: u32, a1: u32, a2: u32, a3: u32) -> Result<Flow, Halt> {
+        if function == 0x07 {
+            self.deliver(a0, a1)?;
+            return Ok(Flow::Return(1));
+        }
+        if function == 0x08 {
+            let event = Event { class: a0, spec: a1, mode: a2, handler: a3, status: EVENT_DISABLED, open: true };
+            let index = match self.kernel.events.iter().position(|event| !event.open) {
+                Some(index) => {
+                    self.kernel.events[index] = event;
+                    index
                 }
-                Flow::Return(1)
+                None => {
+                    self.kernel.events.push(event);
+                    self.kernel.events.len() - 1
+                }
+            };
+            return Ok(Flow::Return(0xF100_0000 | index as u32));
+        }
+        let Some(event) = self.kernel.events.get_mut((a0 & 0xFFFF) as usize) else {
+            return Ok(Flow::Return(0));
+        };
+        match function {
+            0x09 => event.open = false,
+            0x0A => {
+                if event.status == EVENT_READY {
+                    event.status = EVENT_ENABLED;
+                } else if event.status == EVENT_ENABLED {
+                    return Ok(Flow::Retry);
+                } else {
+                    return Ok(Flow::Return(0));
+                }
             }
+            0x0B => {
+                let ready = event.status == EVENT_READY;
+                if ready {
+                    event.status = EVENT_ENABLED;
+                }
+                return Ok(Flow::Return(u32::from(ready)));
+            }
+            0x0C => event.status = EVENT_ENABLED,
+            _ => event.status = EVENT_DISABLED,
+        }
+        Ok(Flow::Return(1))
+    }
+
+    fn b0_thread_pad(&mut self, function: u8, a0: u32, a1: u32, a2: u32, a3: u32) -> Flow {
+        match function {
             0x0E => {
                 let free = (1..TCB_COUNT).find(|&index| self.peek(TCBS + index * TCB_SIZE) != 0x4000);
                 match free {
@@ -470,6 +490,16 @@ impl Machine {
                 self.kernel.hook = Some(a0);
                 Flow::Return(0)
             }
+            0x5B => {
+                self.kernel.clear_pad = a0 != 0;
+                Flow::Return(1)
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    fn b0_memcard(&mut self, function: u8, a0: u32, a1: u32, a2: u32) -> Result<Flow, Halt> {
+        Ok(match function {
             0x32 => {
                 let path = self.string(a0);
                 Flow::Return(self.kernel.memcards.open(&path, a1).unwrap_or(u32::MAX))
@@ -501,16 +531,6 @@ impl Machine {
                 }
             }
             0x36 => Flow::Return(if self.kernel.memcards.close(a0) { 0 } else { u32::MAX }),
-            0x3D => {
-                self.kernel.tty.push(char::from(a0 as u8));
-                Flow::Return(a0)
-            }
-            0x3F => {
-                let mut text = String::from_utf8_lossy(&self.string(a0)).into_owned();
-                text.push('\n');
-                self.kernel.tty.push_str(&text);
-                Flow::Return(1)
-            }
             0x41 => {
                 let dev = self.string(a0);
                 Flow::Return(u32::from(self.kernel.memcards.format(&dev)))
@@ -578,10 +598,6 @@ impl Machine {
             0x56 => Flow::Return(0x8000_0674),
             0x57 => Flow::Return(0x8000_0874),
             0x58 => Flow::Return(self.kernel.memcards.last_chan()),
-            0x5B => {
-                self.kernel.clear_pad = a0 != 0;
-                Flow::Return(1)
-            }
             0x5C | 0x5D => {
                 let present = self.kernel.memcards.image(a0 as usize).is_some();
                 Flow::Return(if present { 0x01 } else { 0x11 })

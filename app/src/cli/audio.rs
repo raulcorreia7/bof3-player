@@ -16,48 +16,48 @@ pub struct FileSource {
 
 impl FileSource {
     /// Decode a `.wav`, `.flac` or `.ogg` file.
-    pub fn open(path: &std::path::Path) -> Result<Self, String> {
+    pub fn open(path: &std::path::Path) -> crate::Result<Self> {
         let extension = path.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase);
         match extension.as_deref() {
             Some("wav") => Self::wav(path),
             Some("flac") => Self::flac(path),
             Some("ogg") => Self::ogg(path),
-            _ => Err(format!("{}: use a .wav, .flac or .ogg file", path.display())),
+            _ => Err(crate::Error::file(path, "use a .wav, .flac or .ogg file")),
         }
     }
 
     /// Decode 16-bit or 32-bit float PCM; other WAV layouts are an error.
-    fn wav(path: &std::path::Path) -> Result<Self, String> {
-        let mut reader = hound::WavReader::open(path).map_err(|e| e.to_string())?;
+    fn wav(path: &std::path::Path) -> crate::Result<Self> {
+        let mut reader = hound::WavReader::open(path).map_err(|e| crate::Error::file(path, e.to_string()))?;
         let spec = reader.spec();
         let samples = match (spec.sample_format, spec.bits_per_sample) {
             (hound::SampleFormat::Int, 16) => reader.samples::<i16>().map(|s| s.map(|v| f32::from(v) / 32768.0)).collect::<Result<Vec<_>, _>>(),
             (hound::SampleFormat::Float, 32) => reader.samples::<f32>().collect::<Result<Vec<_>, _>>(),
-            (format, bits) => return Err(format!("unsupported WAV layout: {format:?} {bits}-bit")),
+            (format, bits) => return Err(crate::Error::file(path, format!("unsupported WAV layout: {format:?} {bits}-bit"))),
         }
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::Error::file(path, e.to_string()))?;
         let channels = usize::from(spec.channels).clamp(1, 2);
         Ok(Self { samples, rate: spec.sample_rate, channels, at: 0 })
     }
 
-    fn flac(path: &std::path::Path) -> Result<Self, String> {
-        let mut reader = claxon::FlacReader::open(path).map_err(|e| e.to_string())?;
+    fn flac(path: &std::path::Path) -> crate::Result<Self> {
+        let mut reader = claxon::FlacReader::open(path).map_err(|e| crate::Error::file(path, e.to_string()))?;
         let info = reader.streaminfo();
         if info.bits_per_sample == 0 || info.bits_per_sample > 31 {
-            return Err(format!("unsupported FLAC depth: {}-bit", info.bits_per_sample));
+            return Err(crate::Error::file(path, format!("unsupported FLAC depth: {}-bit", info.bits_per_sample)));
         }
         let scale = (1u32 << (info.bits_per_sample - 1)) as f32;
-        let samples = reader.samples().map(|sample| sample.map(|value| value as f32 / scale)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+        let samples = reader.samples().map(|sample| sample.map(|value| value as f32 / scale)).collect::<Result<Vec<_>, _>>().map_err(|e| crate::Error::file(path, e.to_string()))?;
         Ok(Self { samples, rate: info.sample_rate, channels: info.channels as usize, at: 0 })
     }
 
-    fn ogg(path: &std::path::Path) -> Result<Self, String> {
-        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-        let mut reader = lewton::inside_ogg::OggStreamReader::new(file).map_err(|e| e.to_string())?;
+    fn ogg(path: &std::path::Path) -> crate::Result<Self> {
+        let file = std::fs::File::open(path)?;
+        let mut reader = lewton::inside_ogg::OggStreamReader::new(file).map_err(|e| crate::Error::file(path, e.to_string()))?;
         let channels = usize::from(reader.ident_hdr.audio_channels).clamp(1, 2);
         let rate = reader.ident_hdr.audio_sample_rate;
         let mut samples = Vec::new();
-        while let Some(packet) = reader.read_dec_packet_itl().map_err(|e| e.to_string())? {
+        while let Some(packet) = reader.read_dec_packet_itl().map_err(|e| crate::Error::file(path, e.to_string()))? {
             samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
         }
         // The granule position is the exact length; decoders may pad the last packet.

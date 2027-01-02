@@ -11,16 +11,16 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::error::{Error, Result};
-use crate::inventory::{Owner, Span, TwoTrackInventory};
+use crate::inventory::{Owner, Span, TwoTrack};
 use crate::{RAW_SECTOR_SIZE, checksum, cue};
 
 /// Compose a CUE and two raw tracks into empty outputs, in that order.
 ///
-/// Use a trusted inventory from [`TwoTrackInventory::read`] with an independent
+/// Use a trusted inventory from [`TwoTrack::read`] with an independent
 /// code map. The provider must fetch only the requested owner's bytes, including
 /// rebuilt code for [`Owner::Regenerate`]. No track files are opened here.
 /// Each span is checked before writing. Discard partial outputs on error.
-pub fn two_track<B: AsRef<[u8]>>(trusted: &TwoTrackInventory, mut provide: impl FnMut(&Span) -> Result<B>, cue_out: &mut dyn Write, data_out: &mut dyn Write, audio_out: &mut dyn Write) -> Result<()> {
+pub fn two_track<B: AsRef<[u8]>>(trusted: &TwoTrack, mut provide: impl FnMut(&Span) -> Result<B>, cue_out: &mut dyn Write, data_out: &mut dyn Write, audio_out: &mut dyn Write) -> Result<()> {
     let mut write_spans = |name: &str, spans: &[Span], output: &mut dyn Write| -> Result<()> {
         let mut offset = 0;
         for span in spans {
@@ -50,7 +50,7 @@ pub fn two_track<B: AsRef<[u8]>>(trusted: &TwoTrackInventory, mut provide: impl 
     write_spans("audio", &trusted.audio, audio_out)
 }
 
-fn check_indexes(bytes: &[u8], trusted: &TwoTrackInventory) -> Result<()> {
+fn check_indexes(bytes: &[u8], trusted: &TwoTrack) -> Result<()> {
     let text = std::str::from_utf8(bytes).map_err(|_| Error::InvalidImage("invalid CUE text"))?;
     let sheet = cue::parse(text, Path::new("."))?;
     let [data, audio] = sheet.tracks.as_slice() else { return Err(Error::InvalidImage("expected two CUE tracks")) };

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args;
 
 use bof3player::PlayerOptions;
-use bof3player::spu::ReverbModel;
+use bof3player::spu::reverb::Model;
 
 /// Settings every command shares.
 #[derive(Args, Debug, Clone)]
@@ -59,7 +59,7 @@ impl Global {
     pub fn player_options(&self) -> PlayerOptions {
         let mut options = PlayerOptions::default();
         if self.legacy_reverb {
-            options.reverb = ReverbModel::Legacy;
+            options.reverb = Model::Legacy;
         }
         options
     }

@@ -39,6 +39,7 @@ hound.workspace = true
 lewton.workspace = true
 ratatui.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

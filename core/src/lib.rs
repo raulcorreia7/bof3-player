@@ -14,11 +14,11 @@
 //! implementation.
 //!
 //! ```no_run
-//! use bof3player::{Library, MemorySource};
+//! use bof3player::{Library, Memory};
 //!
 //! # fn main() -> bof3player::Result<()> {
 //! let emi_bytes: &[u8] = &[]; // BIN/BGM/BGM000.EMI, loaded by the engine
-//! let mut source = MemorySource::new();
+//! let mut source = Memory::new();
 //! source.add("BIN/BGM/BGM000.EMI", emi_bytes);
 //! let library = Library::open(source)?;
 //! let item = library.catalog().find("music:BGM000#0").expect("item exists");
@@ -37,7 +37,7 @@
 //! * `ogg` (default): Ogg Vorbis export through the bundled libvorbis; adds a
 //!   C compiler at build time.
 //! * `names` (off): the names file reader, [`names::Names`].
-//! * `bundled-names` (off): the shipped names embedded as [`names::game_names`].
+//! * `bundled-names` (off): the shipped names embedded as [`names::bundled`].
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
@@ -65,9 +65,9 @@ mod xa_cues;
 pub use catalog::{Catalog, Item, MediaType, Naming, NoNaming};
 pub use library::{Library, PlayerOptions};
 pub use player::Player;
-pub use psx_audio::{Blob, CallbackSource, Error, MemorySource, Result, Source, error, export, source, spu};
+pub use psx_audio::{Blob, Callback, Error, Memory, Result, Source, error, export, source, spu};
 #[cfg(feature = "std")]
-pub use psx_audio::{DiscSource, FolderSource, ReaderBlob};
+pub use psx_audio::{Disc, Folder, Reader};
 
 /// Version of this crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

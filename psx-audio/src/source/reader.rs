@@ -10,12 +10,12 @@ use crate::error::{Error, Result};
 ///
 /// Reads take an internal lock, so concurrent readers serialize.
 #[derive(Debug)]
-pub struct ReaderBlob<R> {
+pub struct Reader<R> {
     inner: Mutex<R>,
     len: u64,
 }
 
-impl<R: Read + Seek + Send> ReaderBlob<R> {
+impl<R: Read + Seek + Send> Reader<R> {
     /// Wrap `reader`; its length is found by seeking to the end.
     ///
     /// # Errors
@@ -27,7 +27,7 @@ impl<R: Read + Seek + Send> ReaderBlob<R> {
     }
 }
 
-impl<R: Read + Seek + Send> Blob for ReaderBlob<R> {
+impl<R: Read + Seek + Send> Blob for Reader<R> {
     fn len(&self) -> u64 {
         self.len
     }

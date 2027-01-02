@@ -371,7 +371,7 @@ impl Gui {
         let State::Ready { browser, .. } = &self.state else { return };
         let Some(index) = browser.selected_item() else { return };
         let fade = self.global.fade.unwrap_or(10.0);
-        self.message = self.export.start_save(browser.library(), browser.item(index), self.global.player_options(), &self.export_dir, fade, format, loops, quality);
+        self.message = self.export.start_save(browser.library(), browser.item(index), self.global.player_options(), &self.export_dir, crate::browser::SaveRequest { fade, format, loops, quality });
     }
 
     fn export_native(&mut self, sequence: bool) {
@@ -388,7 +388,7 @@ impl Gui {
         };
         match self.export.open(index, browser.item(index), &self.export_dir, self.global.loops) {
             Ok(()) => self.help = false,
-            Err(error) => self.message = error,
+            Err(error) => self.message = error.to_string(),
         }
     }
 

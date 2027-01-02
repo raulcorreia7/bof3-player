@@ -11,11 +11,11 @@ use crate::error::{Error, Result};
 ///
 /// Path lookups ignore ASCII case, so `assets/data.bin` finds `ASSETS/DATA.BIN`.
 #[derive(Debug, Clone)]
-pub struct FolderSource {
+pub struct Folder {
     root: PathBuf,
 }
 
-impl FolderSource {
+impl Folder {
     /// Use `root` as the volume root.
     ///
     /// # Errors
@@ -95,7 +95,7 @@ pub(super) fn file_blob(path: &Path) -> Result<Arc<dyn Blob>> {
     Ok(Arc::new(FileBlob { file: Mutex::new(file), len }))
 }
 
-impl Source for FolderSource {
+impl Source for Folder {
     fn list(&self) -> Result<Vec<String>> {
         let mut out = Vec::new();
         walk(&self.root, &self.root, &mut out).map_err(|e| Error::io(format!("cannot list {}: {e}", self.root.display())))?;

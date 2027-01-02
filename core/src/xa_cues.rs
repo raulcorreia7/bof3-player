@@ -89,12 +89,12 @@ impl Cue {
 
 /// The retail cue table and the magic-voice names, read once per catalog.
 #[derive(Debug, Default)]
-pub(crate) struct CueTable {
+pub(crate) struct Table {
     files: [Vec<Cue>; FILES],
     names: BTreeMap<u16, String>,
 }
 
-impl CueTable {
+impl Table {
     /// Read the cue arrays from the executable and the voice names from the
     /// battle archive; a source without them gets an empty table, and the
     /// catalog keeps the EOF spans.

@@ -117,7 +117,7 @@ impl Picker {
 
 /// Let the user walk the folders and pick a disc image, a cue sheet or a game folder. `message`
 /// says why. Returns `None` when the user quits.
-pub fn pick_data(message: &str) -> Result<Option<PathBuf>, String> {
+pub fn pick_data(message: &str) -> crate::Result<Option<PathBuf>> {
     let mut terminal = ratatui::init();
     let result = run(&mut terminal, message, discover::start_dir(), false);
     ratatui::restore();
@@ -128,31 +128,28 @@ pub fn pick_data(message: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Let the user choose a folder, starting at `start`, on an already running terminal.
-pub fn pick_folder(terminal: &mut DefaultTerminal, message: &str, start: &Path) -> Result<Choice, String> {
+pub fn pick_folder(terminal: &mut DefaultTerminal, message: &str, start: &Path) -> crate::Result<Choice> {
     run(terminal, message, start.to_path_buf(), true)
 }
 
-fn run(terminal: &mut DefaultTerminal, message: &str, start: PathBuf, folders_only: bool) -> Result<Choice, String> {
+fn run(terminal: &mut DefaultTerminal, message: &str, start: PathBuf, folders_only: bool) -> crate::Result<Choice> {
     let mut picker = Picker::new(start, folders_only);
-    let result = (|| -> std::io::Result<Choice> {
-        loop {
-            terminal.draw(|frame| picker.draw(frame, message))?;
-            let Event::Key(key) = event::read()? else { continue };
-            if key.kind == KeyEventKind::Release {
-                continue;
-            }
-            if let KeyCode::Char(c) = key.code
-                && key.modifiers.contains(KeyModifiers::CONTROL)
-            {
-                if shortcut(c, true) == Some(Shortcut::Quit) {
-                    return Ok(Choice::Quit);
-                }
-                continue;
-            }
-            if let Some(choice) = picker.on_key(key.code) {
-                return Ok(choice);
-            }
+    loop {
+        terminal.draw(|frame| picker.draw(frame, message))?;
+        let Event::Key(key) = event::read()? else { continue };
+        if key.kind == KeyEventKind::Release {
+            continue;
         }
-    })();
-    result.map_err(|error| error.to_string())
+        if let KeyCode::Char(c) = key.code
+            && key.modifiers.contains(KeyModifiers::CONTROL)
+        {
+            if shortcut(c, true) == Some(Shortcut::Quit) {
+                return Ok(Choice::Quit);
+            }
+            continue;
+        }
+        if let Some(choice) = picker.on_key(key.code) {
+            return Ok(choice);
+        }
+    }
 }
