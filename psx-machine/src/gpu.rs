@@ -9,8 +9,38 @@ mod display;
 mod raster;
 
 pub use display::Frame;
+use psx_formats::flags::{Flag, Flags};
 pub use psx_formats::gfx::texture::Clut;
 pub use psx_formats::gfx::vram::{VRAM_HEIGHT, VRAM_WIDTH};
+
+/// Single boolean states stored in [`Gpu`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u16)]
+pub(super) enum GpuFlag {
+    Polyline = 1 << 0,
+    SetMask = 1 << 1,
+    CheckMask = 1 << 2,
+    DisplayDisabled = 1 << 3,
+    /// `GP1(09h)` bit 0: `GP0(E1h)` bit 11 (texture page Y base 2) may be written.
+    UpperVram = 1 << 4,
+    Irq = 1 << 5,
+    Field = 1 << 6,
+    RaisedIrq = 1 << 7,
+    Rasterize = 1 << 8,
+}
+
+impl Flag for GpuFlag {
+    type Bits = u16;
+
+    fn bit(self) -> u16 {
+        self as u16
+    }
+}
+
+type GpuFlags = Flags<GpuFlag>;
+
+const GPU_DEFAULT_FLAGS: GpuFlags = GpuFlags::from_bits(GpuFlag::DisplayDisabled as u16 | GpuFlag::Rasterize as u16);
+const GPU_RESET_CLEAR: GpuFlags = GpuFlags::from_bits(GpuFlag::Polyline as u16 | GpuFlag::SetMask as u16 | GpuFlag::CheckMask as u16 | GpuFlag::Irq as u16);
 
 /// Colour depth of a texture page.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -229,30 +259,21 @@ pub struct Gpu {
     pub frame: u64,
     buffer: Vec<u32>,
     expected: usize,
-    polyline: bool,
     transfer: Transfer,
     draw_mode: u32,
     window: TextureWindow,
     area: DrawArea,
     offset: (i16, i16),
-    set_mask: bool,
-    check_mask: bool,
-    display_disabled: bool,
     dma_direction: u32,
-    /// `GP1(09h)` bit 0: `GP0(E1h)` bit 11 (texture page Y base 2) may be written.
-    upper_vram: bool,
     display_mode: u32,
-    irq: bool,
-    field: bool,
     read: u32,
+    flags: GpuFlags,
     /// The display start, `GP1(05h)`.
     pub display_start: (u16, u16),
     /// `GP1(06h)`: the first and the end video clock of a displayed line.
     pub horizontal_range: (u16, u16),
     /// `GP1(07h)`: the first and the end scanline of the display.
     pub vertical_range: (u16, u16),
-    raised_irq: bool,
-    rasterize: bool,
     clut_cache: ClutCache,
 }
 
@@ -306,26 +327,18 @@ impl Gpu {
             frame: 0,
             buffer: Vec::with_capacity(16),
             expected: 0,
-            polyline: false,
             transfer: Transfer::None,
             draw_mode: 0,
             window: TextureWindow::default(),
             area: DrawArea::default(),
             offset: (0, 0),
-            set_mask: false,
-            check_mask: false,
-            display_disabled: true,
             dma_direction: 0,
-            upper_vram: false,
             display_mode: 0,
-            irq: false,
-            field: false,
             read: 0,
+            flags: GPU_DEFAULT_FLAGS,
             display_start: (0, 0),
             horizontal_range: RESET_HORIZONTAL_RANGE,
             vertical_range: RESET_VERTICAL_RANGE,
-            raised_irq: false,
-            rasterize: true,
             clut_cache: ClutCache { key: None, colors: [0; 256] },
         }
     }
@@ -334,12 +347,12 @@ impl Gpu {
     /// logged, which is faster when only the log is read.
     #[must_use]
     pub fn rasterizes(&self) -> bool {
-        self.rasterize
+        self.flags.has(GpuFlag::Rasterize)
     }
 
     /// Turns rasterizing draw commands into VRAM on or off.
     pub fn set_rasterize(&mut self, on: bool) {
-        self.rasterize = on;
+        self.flags.assign(GpuFlag::Rasterize, on);
     }
 
     /// The picture the GPU shows: the display area of VRAM, see [`Frame`].
@@ -373,12 +386,14 @@ impl Gpu {
 
     /// Whether `GP0(1Fh)` raised the interrupt since the last call.
     pub(crate) fn take_irq(&mut self) -> bool {
-        std::mem::take(&mut self.raised_irq)
+        let raised = self.flags.has(GpuFlag::RaisedIrq);
+        self.flags.clear(GpuFlag::RaisedIrq);
+        raised
     }
 
     /// Flips the interlace field, once per vertical blank.
     pub(crate) fn vblank(&mut self) {
-        self.field = !self.field;
+        self.flags.flip(GpuFlag::Field);
     }
 
     /// `GPUSTAT`.
@@ -386,14 +401,14 @@ impl Gpu {
     pub fn status(&self) -> u32 {
         let download = matches!(self.transfer, Transfer::Download { .. });
         let mut stat = self.draw_mode & 0x7FF;
-        stat |= u32::from(self.set_mask) << 11;
-        stat |= u32::from(self.check_mask) << 12;
+        stat |= u32::from(self.flags.has(GpuFlag::SetMask)) << 11;
+        stat |= u32::from(self.flags.has(GpuFlag::CheckMask)) << 12;
         stat |= ((self.draw_mode >> 11) & 1) << 15;
         stat |= (self.display_mode & 0x3F) << 17;
         stat |= ((self.display_mode >> 6) & 1) << 16;
         stat |= ((self.display_mode >> 7) & 1) << 14;
-        stat |= u32::from(self.display_disabled) << 23;
-        stat |= u32::from(self.irq) << 24;
+        stat |= u32::from(self.flags.has(GpuFlag::DisplayDisabled)) << 23;
+        stat |= u32::from(self.flags.has(GpuFlag::Irq)) << 24;
         stat |= 1 << 26; // ready for a command word
         stat |= u32::from(download) << 27;
         stat |= 1 << 28; // ready for a DMA block
@@ -405,8 +420,9 @@ impl Gpu {
         };
         stat |= request << 25;
         // Interlaced 480-line mode shows the field; otherwise the bit alternates too.
-        stat |= u32::from(self.field) << 31;
-        stat |= u32::from(self.field && self.display_mode & 0x24 == 0x24) << 13;
+        let field = self.flags.has(GpuFlag::Field);
+        stat |= u32::from(field) << 31;
+        stat |= u32::from(field && self.display_mode & 0x24 == 0x24) << 13;
         stat
     }
 
@@ -447,13 +463,13 @@ impl Gpu {
             }
             return;
         }
-        if self.polyline {
+        if self.flags.has(GpuFlag::Polyline) {
             self.buffer.push(word);
             // The terminator can stand where a vertex, or with Gouraud shading a colour, is due.
             let minimum = if self.buffer[0] & 0x1000_0000 != 0 { 4 } else { 3 };
             if self.buffer.len() > minimum && word & 0xF000_F000 == 0x5000_5000 {
                 self.buffer.pop();
-                self.polyline = false;
+                self.flags.clear(GpuFlag::Polyline);
                 let words = std::mem::take(&mut self.buffer);
                 self.line(&words);
             }
@@ -463,7 +479,7 @@ impl Gpu {
         if self.buffer.len() == 1 {
             let opcode = word >> 24;
             if (0x48..0x50).contains(&opcode) || (0x58..0x60).contains(&opcode) {
-                self.polyline = true;
+                self.flags.set(GpuFlag::Polyline);
                 return;
             }
             self.expected = command_words(opcode);
@@ -481,18 +497,15 @@ impl Gpu {
         match command {
             0x00 => {
                 self.buffer.clear();
-                self.polyline = false;
                 self.transfer = Transfer::None;
                 self.draw_mode = 0;
                 self.window = TextureWindow::default();
                 self.area = DrawArea::default();
                 self.offset = (0, 0);
-                self.set_mask = false;
-                self.check_mask = false;
-                self.display_disabled = true;
+                self.flags.clear(GPU_RESET_CLEAR);
+                self.flags.set(GpuFlag::DisplayDisabled);
                 self.dma_direction = 0;
                 self.display_mode = 0;
-                self.irq = false;
                 self.display_start = (0, 0);
                 self.horizontal_range = RESET_HORIZONTAL_RANGE;
                 self.vertical_range = RESET_VERTICAL_RANGE;
@@ -500,17 +513,17 @@ impl Gpu {
             0x01 => {
                 self.clut_cache.key = None;
                 self.buffer.clear();
-                self.polyline = false;
+                self.flags.clear(GpuFlag::Polyline);
                 self.transfer = Transfer::None;
             }
-            0x02 => self.irq = false,
-            0x03 => self.display_disabled = value & 1 != 0,
+            0x02 => self.flags.clear(GpuFlag::Irq),
+            0x03 => self.flags.assign(GpuFlag::DisplayDisabled, value & 1 != 0),
             0x04 => self.dma_direction = value & 3,
             0x05 => self.display_start = ((value & 0x3FE) as u16, ((value >> 10) & 0x1FF) as u16),
             0x06 => self.horizontal_range = ((value & 0xFFF) as u16, ((value >> 12) & 0xFFF) as u16),
             0x07 => self.vertical_range = ((value & 0x3FF) as u16, ((value >> 10) & 0x3FF) as u16),
             0x08 => self.display_mode = value & 0xFF,
-            0x09 => self.upper_vram = value & 1 != 0,
+            0x09 => self.flags.assign(GpuFlag::UpperVram, value & 1 != 0),
             0x10..=0x1F => {
                 self.read = match value & 7 {
                     2 => {
@@ -540,8 +553,7 @@ impl Gpu {
             0x01 => self.clut_cache.key = None,
             0x02 => self.fill(words),
             0x1F => {
-                self.irq = true;
-                self.raised_irq = true;
+                self.flags.set(GpuFlags::of(GpuFlag::Irq) | GpuFlag::RaisedIrq);
             }
             0x20..=0x3F => self.polygon(words),
             0x40..=0x5F => self.line(words),
@@ -572,8 +584,8 @@ impl Gpu {
             }
             0xE5 => self.offset = (sign11(words[0]), sign11(words[0] >> 11)),
             0xE6 => {
-                self.set_mask = words[0] & 1 != 0;
-                self.check_mask = words[0] & 2 != 0;
+                self.flags.assign(GpuFlag::SetMask, words[0] & 1 != 0);
+                self.flags.assign(GpuFlag::CheckMask, words[0] & 2 != 0);
             }
             _ => {}
         }
@@ -581,12 +593,12 @@ impl Gpu {
 
     fn draw(&mut self, opcode: u32, shape: Shape, vertices: Vec<Vertex>, texture: Option<Texture>) {
         let draw = Draw { opcode: opcode as u8, shape, vertices, texture, semi_transparent: opcode & 0x02 != 0, gouraud: opcode & 0x10 != 0 && opcode < 0x60, offset: self.offset, area: self.area };
-        if self.rasterize {
+        if self.flags.has(GpuFlag::Rasterize) {
             let mode = raster::Mode {
                 blend: ((self.draw_mode >> 5) & 3) as u8,
                 dither: self.draw_mode & (1 << 9) != 0,
-                set_mask: self.set_mask,
-                check_mask: self.check_mask,
+                set_mask: self.flags.has(GpuFlag::SetMask),
+                check_mask: self.flags.has(GpuFlag::CheckMask),
                 skip_parity: self.skipped_parity(),
             };
             let palette = match draw.texture {
@@ -601,14 +613,14 @@ impl Gpu {
     /// The `GP0(E1h)` bits of `bits` a write may set: bit 11 only while `GP1(09h)` allows it, as
     /// the ps1-tests `gpu/gp0-e1` program checks.
     fn draw_mode_bits(&self, bits: u32) -> u32 {
-        if self.upper_vram { bits } else { bits & !(1 << 11) }
+        if self.flags.has(GpuFlag::UpperVram) { bits } else { bits & !(1 << 11) }
     }
 
     /// psx-spx "GPU (MISC)", Draw to display enable: in 480-line interlaced mode with
     /// `GP0(E1h)` bit 10 clear, rows whose parity equals `GPUSTAT` bit 31 are not drawn.
     fn skipped_parity(&self) -> Option<usize> {
         let interlaced_480 = self.display_mode & 0x24 == 0x24;
-        (interlaced_480 && self.draw_mode & (1 << 10) == 0).then_some(usize::from(self.field))
+        (interlaced_480 && self.draw_mode & (1 << 10) == 0).then_some(usize::from(self.flags.has(GpuFlag::Field)))
     }
 
     fn polygon(&mut self, words: &[u32]) {
@@ -752,10 +764,10 @@ impl Gpu {
 
     fn put(&mut self, x: usize, y: usize, pixel: u16) {
         let at = (y % VRAM_HEIGHT) * VRAM_WIDTH + (x % VRAM_WIDTH);
-        if self.check_mask && self.vram[at] & 0x8000 != 0 {
+        if self.flags.has(GpuFlag::CheckMask) && self.vram[at] & 0x8000 != 0 {
             return;
         }
-        self.vram[at] = if self.set_mask { pixel | 0x8000 } else { pixel };
+        self.vram[at] = if self.flags.has(GpuFlag::SetMask) { pixel | 0x8000 } else { pixel };
     }
 }
 
@@ -805,4 +817,54 @@ fn to_15bit(color: u32) -> u16 {
     let g = (color >> 11) & 0x1F;
     let b = (color >> 19) & 0x1F;
     (r | (g << 5) | (b << 10)) as u16
+}
+
+#[cfg(test)]
+mod tests {
+    use core::mem::size_of;
+
+    use super::{Gpu, GpuFlag, GpuFlags};
+
+    #[test]
+    fn gpu_flags_reset_and_latches() {
+        assert_eq!(size_of::<GpuFlags>(), size_of::<u16>());
+
+        let mut gpu = Gpu::new();
+        assert!(gpu.flags.has(GpuFlag::DisplayDisabled));
+        assert!(gpu.rasterizes());
+
+        gpu.gp1(0x0300_0000); // enable display
+        gpu.gp1(0x0900_0001); // allow upper VRAM
+        gpu.gp0(0xE600_0003); // set + check mask
+        gpu.gp0(0x1F00_0000); // raise IRQ
+        gpu.gp0(0x4800_0000); // start polyline
+        gpu.vblank();
+        gpu.set_rasterize(false);
+
+        assert!(gpu.flags.has(GpuFlag::Polyline));
+        assert!(gpu.flags.has(GpuFlag::SetMask));
+        assert!(gpu.flags.has(GpuFlag::CheckMask));
+        assert!(gpu.flags.has(GpuFlag::Irq));
+        assert!(gpu.flags.has(GpuFlag::RaisedIrq));
+        assert!(gpu.flags.has(GpuFlag::UpperVram));
+        assert!(gpu.flags.has(GpuFlag::Field));
+        assert!(!gpu.flags.has(GpuFlag::DisplayDisabled));
+        assert!(!gpu.rasterizes());
+
+        gpu.gp1(0x0000_0000); // GP1(00h) reset preserves UpperVram, Field, RaisedIrq, Rasterize
+        assert!(!gpu.flags.has(GpuFlag::Polyline));
+        assert!(!gpu.flags.has(GpuFlag::SetMask));
+        assert!(!gpu.flags.has(GpuFlag::CheckMask));
+        assert!(!gpu.flags.has(GpuFlag::Irq));
+        assert!(gpu.flags.has(GpuFlag::DisplayDisabled));
+        assert!(gpu.flags.has(GpuFlag::UpperVram));
+        assert!(gpu.flags.has(GpuFlag::Field));
+        assert!(gpu.flags.has(GpuFlag::RaisedIrq));
+        assert!(!gpu.rasterizes());
+
+        assert!(gpu.take_irq());
+        assert!(!gpu.take_irq());
+        gpu.vblank();
+        assert!(!gpu.flags.has(GpuFlag::Field));
+    }
 }

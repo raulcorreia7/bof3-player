@@ -19,11 +19,18 @@ and CD audio. Cargo workspace with binaries in `app/` (`bof3player`, `bof3player
 - Keep `psx-*` crates game-agnostic and clean-room.
 - Never commit game data, disc images, extracted assets, or game text. Tests use synthetic
   fixtures or `target/tmp/<test>`; only `data/bof3-names.json` carries sourced track names.
-- Visual changes use the `bof3-previews` pure-data workbench (never `bof3-status`). Clips are
-  6-12s, `>= 1280x720`, `<= 8 MB`, H.264/AAC with `+faststart` and real `--audio-out` audio.
 - Work in a topic branch and worktree outside `/tmp` with `core.fsmonitor=false`; never edit
   shared `main` or `enhanced`. No AI co-author trailers, em/en dashes, or spaced `--` in prose.
 - Never publish local paths, home directories, private repositories, or runner names.
+
+## Previews
+
+- Visual changes link a track on [bof3-previews](https://github.com/raulcorreia7/bof3-previews)
+  with reproduction steps; non-visual PRs write `N/A (non-visual: <reason>)`.
+- Run local sessions with `make run-tui` or `make run-gui` and inspect PR bundles in
+  `bof3-previews` with `make preview` or `make preview-pr PR=<N>`.
+- Clips are 6-12s, `>= 1280x720`, `<= 8 MB`, H.264/AAC with `+faststart` and real
+  `--audio-out` audio, plus lossless WebP stills and 2x crops (zero GIFs).
 
 ## Style
 

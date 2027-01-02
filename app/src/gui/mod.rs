@@ -25,11 +25,12 @@ use gpui::{
 
 use clap::Parser;
 
-use crate::browser::{Browser, ExportController, ExportMenu, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, shortcut, tick_meters};
+use crate::browser::{Browser, ExportController, ExportMenu, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, poll_finished, shortcut, tick_meters};
 use crate::deck::Deck;
 use crate::options::Global;
 use crate::spectrum::Spectrum;
 use bof3player::catalog::{Item, MediaType};
+use bof3player::flags::{Flag, Flags};
 use bof3player::player::Loop;
 use bof3player::save::{ExportFormat, OggQuality};
 use chooser::{Chooser, Target};
@@ -107,6 +108,28 @@ enum Field {
     Path,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum GuiFlag {
+    Loop = 1 << 0,
+    PlayOn = 1 << 1,
+    PlayableOnly = 1 << 2,
+    ShowAllDupes = 1 << 3,
+    Help = 1 << 4,
+}
+
+impl Flag for GuiFlag {
+    type Bits = u8;
+
+    fn bit(self) -> u8 {
+        self as u8
+    }
+}
+
+type GuiFlags = Flags<GuiFlag>;
+
+const GUI_DEFAULT: GuiFlags = GuiFlags::from_bits(GuiFlag::Loop as u8 | GuiFlag::PlayOn as u8 | GuiFlag::PlayableOnly as u8);
+
 struct Gui {
     state: State,
     /// The switches the window started with.
@@ -118,12 +141,8 @@ struct Gui {
     /// Text of the path field.
     path: String,
     editing: Option<Field>,
-    looping: bool,
-    continuous: bool,
-    playable_only: bool,
-    show_all_dupes: bool,
+    flags: GuiFlags,
     message: String,
-    help: bool,
     chooser: Option<Chooser>,
     export: ExportController,
     export_dir: PathBuf,
@@ -155,12 +174,8 @@ impl Gui {
             filter: String::new(),
             path: global.dir.as_ref().map(|path| path.display().to_string()).unwrap_or_default(),
             editing: None,
-            looping: true,
-            continuous: true,
-            playable_only: true,
-            show_all_dupes: false,
+            flags: GUI_DEFAULT,
             message: String::new(),
-            help: false,
             chooser: None,
             export: ExportController::default(),
             export_dir: global.export_dir.clone(),
@@ -185,13 +200,8 @@ impl Gui {
         if let Some(message) = self.export.step() {
             self.message = message;
         }
-        if self.deck.finished() {
-            self.deck.unload();
-            if self.continuous && self.current.is_some() {
-                self.step_item(true);
-            } else {
-                self.current = None;
-            }
+        if poll_finished(&self.deck, &mut self.current, self.flags.has(GuiFlag::PlayOn)) {
+            self.step_item(true);
         }
         if busy || is_animating(&self.deck, self.meters, &self.spectrum, self.export.is_running()) {
             cx.notify();
@@ -217,8 +227,8 @@ impl Gui {
                 }
                 let mut browser = Browser::new(std::sync::Arc::clone(&loaded.library), true);
                 browser.query.clone_from(&self.filter);
-                browser.playable_only = self.playable_only;
-                browser.show_all_dupes = self.show_all_dupes;
+                browser.playable_only = self.flags.has(GuiFlag::PlayableOnly);
+                browser.show_all_dupes = self.flags.has(GuiFlag::ShowAllDupes);
                 browser.rebuild();
                 State::Ready { loaded, browser }
             }
@@ -235,8 +245,8 @@ impl Gui {
     fn rebuild(&mut self) {
         let State::Ready { browser, .. } = &mut self.state else { return };
         browser.query.clone_from(&self.filter);
-        browser.playable_only = self.playable_only;
-        browser.show_all_dupes = self.show_all_dupes;
+        browser.playable_only = self.flags.has(GuiFlag::PlayableOnly);
+        browser.show_all_dupes = self.flags.has(GuiFlag::ShowAllDupes);
         browser.rebuild();
         self.reveal();
     }
@@ -313,11 +323,8 @@ impl Gui {
 
     fn play(&mut self, index: usize) {
         let State::Ready { browser, .. } = &self.state else { return };
-        match browser.play(index, self.global.player_options(), self.looping, &self.deck) {
-            Ok(()) => {
-                self.current = Some(index);
-                self.message.clear();
-            }
+        match browser.start(index, self.global.player_options(), self.flags.has(GuiFlag::Loop), &self.deck, &mut self.current) {
+            Ok(_) => self.message.clear(),
             Err(error) => self.message = format!("{error} Pick another item."),
         }
     }
@@ -349,8 +356,8 @@ impl Gui {
     }
 
     fn toggle_loop(&mut self) {
-        self.looping = !self.looping;
-        self.deck.set_loop(if self.looping { Loop::Forever } else { Loop::Off });
+        self.flags.flip(GuiFlag::Loop);
+        self.deck.set_loop(if self.flags.has(GuiFlag::Loop) { Loop::Forever } else { Loop::Off });
     }
 
     fn seek_to(&mut self, fraction: f32) {
@@ -387,7 +394,7 @@ impl Gui {
             return;
         };
         match self.export.open(index, browser.item(index), &self.export_dir, self.global.loops) {
-            Ok(()) => self.help = false,
+            Ok(()) => self.flags.clear(GuiFlag::Help),
             Err(error) => self.message = error.to_string(),
         }
     }
@@ -429,8 +436,8 @@ impl Gui {
             self.edit_key(field, keystroke, command, cx);
         } else if self.chooser.is_some() {
             self.chooser_key(name);
-        } else if self.help {
-            self.help = false;
+        } else if self.flags.has(GuiFlag::Help) {
+            self.flags.clear(GuiFlag::Help);
         } else if self.export.menu().is_some() {
             self.export_key(name);
         } else if let Some(action) = action {
@@ -492,9 +499,9 @@ impl Gui {
     fn browse_key(&mut self, name: &str) -> bool {
         match name {
             "D" => {
-                self.show_all_dupes = !self.show_all_dupes;
+                self.flags.flip(GuiFlag::ShowAllDupes);
                 self.rebuild();
-                self.message = if self.show_all_dupes { "Show all duplicates".to_string() } else { "Group duplicates".to_string() };
+                self.message = if self.flags.has(GuiFlag::ShowAllDupes) { "Show all duplicates".to_string() } else { "Group duplicates".to_string() };
                 return true;
             }
             "j" | "down" => self.move_by(1),
@@ -516,11 +523,11 @@ impl Gui {
             "[" => self.seek_by(-SEEK_STEP),
             "+" | "=" => self.deck.set_volume(self.deck.volume() + VOLUME_STEP),
             "-" => self.deck.set_volume(self.deck.volume() - VOLUME_STEP),
-            "c" => self.continuous = !self.continuous,
+            "c" => self.flags.flip(GuiFlag::PlayOn),
             "n" | ">" => self.step_item(true),
             "N" | "<" | "b" => self.step_item(false),
             "a" => {
-                self.playable_only = !self.playable_only;
+                self.flags.flip(GuiFlag::PlayableOnly);
                 self.rebuild();
             }
             "escape" => {
@@ -533,7 +540,7 @@ impl Gui {
                     self.stop();
                 }
             }
-            "?" => self.help = true,
+            "?" => self.flags.set(GuiFlag::Help),
             _ => return false,
         }
         true

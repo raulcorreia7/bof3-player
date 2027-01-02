@@ -6,11 +6,12 @@ use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, Render
 use super::chooser::Target;
 use super::icons::icon;
 use super::widgets::{Palette, RADIUS, button, chip, field, meter, panel, slider, spectrum, transport};
-use super::{ExportMenu, Field, Gui, State, describe};
+use super::{ExportMenu, Field, Gui, GuiFlag, State, describe};
 use crate::browser::{HELP, Row, item_label};
 use crate::deck::clock;
 use bof3player::catalog::Item;
 use bof3player::discover::SourceType;
+use bof3player::flags::{Flag, Flags};
 
 /// Height of a list row.
 const ROW: f32 = 28.0;
@@ -48,7 +49,7 @@ impl Render for Gui {
             .child(status);
         if let Some(chooser) = &self.chooser {
             root = root.child(overlay(self.chooser_card(chooser, cx)));
-        } else if self.help {
+        } else if self.flags.has(GuiFlag::Help) {
             root = root.child(overlay(Self::help_card()));
         } else if let Some(menu) = self.export.menu() {
             root = root.child(overlay(self.export_card(menu, cx)));
@@ -140,11 +141,13 @@ impl Gui {
                     gui.editing = Some(Field::Filter);
                     cx.notify();
                 })))
-                .child(chip("all", "filter", if self.playable_only { "Playable only" } else { "All items" }, self.playable_only).on_click(cx.listener(|gui, _, _, cx| {
-                    gui.playable_only = !gui.playable_only;
-                    gui.rebuild();
-                    cx.notify();
-                }))),
+                .child(chip("all", "filter", if self.flags.has(GuiFlag::PlayableOnly) { "Playable only" } else { "All items" }, self.flags.has(GuiFlag::PlayableOnly)).on_click(cx.listener(
+                    |gui, _, _, cx| {
+                        gui.flags.flip(GuiFlag::PlayableOnly);
+                        gui.rebuild();
+                        cx.notify();
+                    },
+                ))),
         )
     }
 
@@ -183,7 +186,11 @@ impl Gui {
                                 Row::Item { index, .. } => Some(*index),
                                 _ => None,
                             };
-                            let state = RowState { playable_only: gui.playable_only, open, selected, playing };
+                            let mut state = RowFlags::EMPTY;
+                            state.assign(RowFlag::PlayableOnly, gui.flags.has(GuiFlag::PlayableOnly));
+                            state.assign(RowFlag::Open, open);
+                            state.assign(RowFlag::Selected, selected);
+                            state.assign(RowFlag::Playing, playing);
                             row_view(ix, row, browser, state).on_click(cx.listener(move |gui, event: &ClickEvent, _, cx| {
                                 gui.editing = None;
                                 gui.select(ix);
@@ -219,7 +226,7 @@ impl Gui {
         };
         let fraction = if duration > 0.0 { (position / duration) as f32 } else { 0.0 };
         let window = self.deck.loop_window();
-        let mark = window.filter(|_| duration > 0.0 && self.looping).map(|(a, b)| ((a / duration) as f32, (b / duration) as f32));
+        let mark = window.filter(|_| duration > 0.0 && self.flags.has(GuiFlag::Loop)).map(|(a, b)| ((a / duration) as f32, (b / duration) as f32));
         let dup_info = match (&self.state, shown) {
             (State::Ready { browser, .. }, Some(item)) => browser.library().catalog().groups().group_members(&item.id).map(|m| format!("{} duplicates", m.len())),
             _ => None,
@@ -286,12 +293,12 @@ impl Gui {
                         cx.notify();
                     })))
                     .child(div().w(px(8.0)))
-                    .child(chip("loop", "loop", "Loop", self.looping).on_click(cx.listener(|gui, _, _, cx| {
+                    .child(chip("loop", "loop", "Loop", self.flags.has(GuiFlag::Loop)).on_click(cx.listener(|gui, _, _, cx| {
                         gui.toggle_loop();
                         cx.notify();
                     })))
-                    .child(chip("play-on", "queue", "Play on", self.continuous).on_click(cx.listener(|gui, _, _, cx| {
-                        gui.continuous = !gui.continuous;
+                    .child(chip("play-on", "queue", "Play on", self.flags.has(GuiFlag::PlayOn)).on_click(cx.listener(|gui, _, _, cx| {
+                        gui.flags.flip(GuiFlag::PlayOn);
                         cx.notify();
                     })))
                     .child(div().flex_1())
@@ -418,17 +425,29 @@ fn notice(title: &str, problem: &str, next: &str, action: Option<AnyElement>, de
         .into_any_element()
 }
 
-#[derive(Clone, Copy)]
-struct RowState {
-    playable_only: bool,
-    open: bool,
-    selected: bool,
-    playing: bool,
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum RowFlag {
+    PlayableOnly = 1 << 0,
+    Open = 1 << 1,
+    Selected = 1 << 2,
+    Playing = 1 << 3,
 }
 
+impl Flag for RowFlag {
+    type Bits = u8;
+
+    fn bit(self) -> u8 {
+        self as u8
+    }
+}
+
+type RowFlags = Flags<RowFlag>;
+
 /// One row of the list.
-fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, state: RowState) -> gpui::Stateful<Div> {
+fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, state: RowFlags) -> gpui::Stateful<Div> {
     let palette = Palette::get();
+    let selected = state.has(RowFlag::Selected);
     let base = div()
         .id(ix)
         .h(px(ROW))
@@ -440,13 +459,14 @@ fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, state: RowS
         .gap_3()
         .cursor_pointer()
         .border_1()
-        .border_color(if state.selected { palette.focus_ring } else { transparent_black() })
-        .when(state.selected, |row| row.bg(palette.selection))
-        .when(!state.selected, |row| row.hover(|style| style.bg(palette.hover)));
-    let chevron = |color| icon(if state.open { "chevron-down" } else { "chevron-right" }, 14.0).text_color(color);
+        .border_color(if selected { palette.focus_ring } else { transparent_black() })
+        .when(selected, |row| row.bg(palette.selection))
+        .when(!selected, |row| row.hover(|style| style.bg(palette.hover)));
+    let chevron = |color| icon(if state.has(RowFlag::Open) { "chevron-down" } else { "chevron-right" }, 14.0).text_color(color);
+    let playable_only = state.has(RowFlag::PlayableOnly);
     match row {
         Row::MediaType { media_type, playable, total } => {
-            let count = if state.playable_only { *playable } else { *total };
+            let count = if playable_only { *playable } else { *total };
             base.font_weight(FontWeight::BOLD)
                 .child(chevron(palette.accent))
                 .child(icon(media_type_icon(*media_type), 16.0).text_color(palette.accent))
@@ -454,10 +474,10 @@ fn row_view(ix: usize, row: &Row, browser: &crate::browser::Browser, state: RowS
                 .child(div().text_color(palette.muted).font_weight(FontWeight::NORMAL).child(count.to_string()))
         }
         Row::Family { family, playable, total, .. } => {
-            let count = if state.playable_only { *playable } else { *total };
+            let count = if playable_only { *playable } else { *total };
             base.pl(px(34.0)).child(chevron(palette.muted)).child(div().child(family.clone())).child(div().text_color(palette.muted).child(count.to_string()))
         }
-        Row::Item { index, .. } => item_row(base, browser.item(*index), state.playing),
+        Row::Item { index, .. } => item_row(base, browser.item(*index), state.has(RowFlag::Playing)),
     }
 }
 

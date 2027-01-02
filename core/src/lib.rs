@@ -68,6 +68,7 @@ pub use player::Player;
 pub use psx_audio::{Blob, Callback, Error, Memory, Result, Source, error, export, source, spu};
 #[cfg(feature = "std")]
 pub use psx_audio::{Disc, Folder, Reader};
+pub use psx_formats::flags;
 
 /// Version of this crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

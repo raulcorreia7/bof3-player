@@ -368,6 +368,13 @@ impl Browser {
         deck.load(player);
         Ok(())
     }
+
+    /// Load item `index` into `deck`, record it in `current`, and return its catalog id.
+    pub(crate) fn start(&self, index: usize, options: PlayerOptions, looping: bool, deck: &Deck, current: &mut Option<usize>) -> crate::Result<&str> {
+        self.play(index, options, looping, deck)?;
+        *current = Some(index);
+        Ok(self.item(index).id.as_str())
+    }
 }
 
 /// The open export menu: the item index, supported formats, target files and render settings.
@@ -521,6 +528,19 @@ pub fn tick_meters(deck: &Deck, meters: &mut (f32, f32), spectrum: &mut Spectrum
 /// Whether audio, meters, spectrum or an export is actively moving.
 pub fn is_animating(deck: &Deck, meters: (f32, f32), spectrum: &Spectrum, saving: bool) -> bool {
     saving || (deck.is_loaded() && !deck.paused()) || meters != (0.0, 0.0) || spectrum.levels.iter().chain(&spectrum.caps).any(|&v| v > 0.0)
+}
+
+/// Unload a finished track and report whether the browser should advance to the next item.
+pub(crate) fn poll_finished(deck: &Deck, current: &mut Option<usize>, play_on: bool) -> bool {
+    if !deck.finished() {
+        return false;
+    }
+    deck.unload();
+    if play_on && current.is_some() {
+        return true;
+    }
+    *current = None;
+    false
 }
 
 #[cfg(test)]

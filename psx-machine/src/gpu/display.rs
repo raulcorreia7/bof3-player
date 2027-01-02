@@ -4,7 +4,7 @@
 
 use psx_formats::gfx::color::expanded;
 
-use super::{Gpu, VRAM_HEIGHT, VRAM_WIDTH};
+use super::{Gpu, GpuFlag, VRAM_HEIGHT, VRAM_WIDTH};
 
 /// The picture the GPU sends to the television, as 8-bit RGBA.
 ///
@@ -46,7 +46,7 @@ pub(super) fn frame(gpu: &Gpu) -> Frame {
     for pixel in rgba.as_chunks_mut::<4>().0 {
         pixel[3] = 0xFF;
     }
-    if gpu.display_disabled || width == 0 {
+    if gpu.flags.has(GpuFlag::DisplayDisabled) || width == 0 {
         return Frame { width, height, rgba };
     }
     let (start_x, start_y) = (usize::from(gpu.display_start.0), usize::from(gpu.display_start.1));
