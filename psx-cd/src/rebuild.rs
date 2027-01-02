@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Fresh two-track composition and deterministic cooked ISO9660 fixtures.
 //!
 //! The cooked image has a primary volume descriptor at sector 16, a terminator at 17,

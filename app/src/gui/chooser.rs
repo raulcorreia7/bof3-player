@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! A folder and file chooser for the game data and the export folder, so the window needs no
 //! switches.
 

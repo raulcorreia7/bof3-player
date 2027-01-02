@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The geometry transformation engine (coprocessor 2): its registers and commands, written from
 //! psx-spx "Geometry Transformation Engine (GTE)". Commands finish at once; the machine does not
 //! model their cycle counts.

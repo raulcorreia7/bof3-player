@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! CD-ROM XA ADPCM streams (psx-spx, "CDROM XA Subheader, File, Channel,
 //! Interleave" and "CDROM XA Audio ADPCM Compression").
 //!

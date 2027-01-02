@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! ADSR envelope generator (psx-spx, "SPU Volume and ADSR Generator").
 //!
 //! The 32-bit ADSR word is split over two 16-bit registers, `adsr1` (low) and

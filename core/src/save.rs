@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Saving items to files: rendered WAV, FLAC and Ogg Vorbis exports that advance a slice per UI
 //! tick so a browser never blocks, and the native MIDI, VAG and VAB packages.
 

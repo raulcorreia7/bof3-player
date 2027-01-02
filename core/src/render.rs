@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Rendering catalog items to audio files without a terminal or an audio device.
 
 use std::collections::BTreeSet;

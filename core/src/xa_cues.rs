@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The game's XA cue table: the start/end pairs `fcn.80163744` reads from
 //! `SLUS_004.22`, and the battle overlay's voice table that names a cue.
 //!

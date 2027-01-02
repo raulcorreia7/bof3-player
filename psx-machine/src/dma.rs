@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The DMA controller: seven channels, `DPCR` and `DICR` (psx-spx "DMA Channels"). A transfer runs
 //! to its end as soon as it starts, except that MDEC output waits until the decoder holds the
 //! whole transfer.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fails when a crate depends across the layers or a workspace .rs file lacks an SPDX MIT header."""
+"""Fails when a crate depends across the layers or a workspace .rs file lacks an SPDX LicenseRef-MITNC-1.0 header."""
 import json
 import pathlib
 import subprocess
@@ -7,7 +7,7 @@ import sys
 
 APPS = {"bof3player-app"}
 UI = {"gpui", "ratatui", "cpal"}
-SPDX = "SPDX-License-Identifier: MIT"
+SPDX = "SPDX-License-Identifier: LicenseRef-MITNC-1.0"
 
 metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"]))
 members = {package["name"] for package in metadata["packages"]}

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! EMI container: header, table of contents and sector-aligned payloads.
 //!
 //! [`Archive::parse`] reads the table from bytes and needs no `std`; the file operations

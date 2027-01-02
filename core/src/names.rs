@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The names file: titles and labels for the catalog, read from one JSON file.
 //!
 //! The library ships no game text. A names file supplies it. The schema is in `docs/player.md`.

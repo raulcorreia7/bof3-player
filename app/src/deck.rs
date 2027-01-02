@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Audio output: a [`Deck`] owns the cpal stream and pulls PCM from one player.
 //!
 //! The library never resamples, so the deck adapts the item's rate and channel

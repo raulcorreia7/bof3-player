@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Runs programs from JaCzekanski's MIT-licensed `ps1-tests` suite when `PS1_TESTS_DIR` names an
 //! unpacked release (the folder holding `dma/`, `cpu/` and the rest): those that report their own
 //! results, and the GPU programs whose VRAM after drawing is compared with the `vram.png` the

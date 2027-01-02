@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #![allow(dead_code)]
 
 const ISO_SECTOR_SIZE: usize = 2048;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The window's icons: small SVG shapes compiled into the binary, so they look the same on every
 //! platform. gpui tints them with the text color.
 

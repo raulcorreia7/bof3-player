@@ -6,6 +6,12 @@ not through a package registry.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-23
+
+### Changed
+
+- Synchronized release with the workspace; no changes to this crate.
+
 ## [0.1.6] - 2026-12-20
 
 ### Changed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Opening game data off the UI thread.
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Optional reconstruction inventory for separate raw Mode 2 and CD-DA tracks.
 //! Supply executable ranges from a trusted revision map, independently of the inventory.
 

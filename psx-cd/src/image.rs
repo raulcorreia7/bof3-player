@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Disc images: sector layout detection, the ISO9660 file table and file reads.
 //!
 //! An image is a cooked 2048-byte ISO, a raw 2352-byte Mode 1 or Mode 2 image,

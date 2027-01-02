@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! VAB sample banks: the header tables, their validator and their encoder.
 //!
 //! A bank is a header (`.vh`) with fixed tables, and a body (`.vb`) of SPU

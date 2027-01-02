@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Pulling PCM out of a PlayStation stream.
 //!
 //! [`Player`] owns an [`Engine`] and adds gain, stop/play and the float view. The crate ships

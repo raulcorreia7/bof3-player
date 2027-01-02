@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! `bof3player-gui`: a window to browse and play the game's audio.
 //!
 //! It offers the terminal browser's features through the same library calls: `discover` and

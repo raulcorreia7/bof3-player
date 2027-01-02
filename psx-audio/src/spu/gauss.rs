@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Generated from the psx-spx "4-Point Gaussian Interpolation" table. Hardware constants; do not edit.
 /// The 512-entry SPU Gaussian interpolation table.
 pub(crate) const GAUSS: [i16; 512] = [

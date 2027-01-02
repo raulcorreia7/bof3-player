@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Draw commands rasterized into VRAM and the displayed frame, on synthetic command lists.
 
 use psx_machine::gpu::{Gpu, VRAM_WIDTH};

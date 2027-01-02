@@ -63,9 +63,10 @@
   `main` or `enhanced` checkouts as a workspace.
 - Shift left with the narrowest local gates: iterate with `blaze check`/`blaze test`,
   then run `make check` (`cargo fmt --all --check`, Clippy `-D warnings`,
-  `cargo deny check`, `python3 tools/check-layers.py`, workspace tests with
-  `--all-features`, and `--no-default-features` for `psx-formats`, `emi`, `psx-audio`,
-  and `bof3player`) plus `cargo build --release` and `cargo test --release`.
+  `cargo deny --locked check`, `python3 tools/check-layers.py`, workspace tests with
+  `--all-features` plus doctests, and `--no-default-features` for `psx-formats`, `emi`,
+  `psx-audio`, and `bof3player`), `dprint check`, `ripwire --quality-delta`, and
+  `cargo build --release` + `cargo test --release --locked`.
 - Group related edits into one consolidated pull request. Use independent visual and adversarial QA.
 - Public privacy boundary: never commit or name retail game data, disc images, local
   filesystem paths, home directories, or private repositories and runner names.

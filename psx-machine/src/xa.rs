@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Four-bit XA playback. The decoder owns the channel predictor history, and
 //! the interpolator retains its last 29 samples across sector boundaries.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The EMI archive container: header, table of contents, sector-aligned
 //! payloads and the type-8 cue records a VAB bank's sound effects use.
 //!

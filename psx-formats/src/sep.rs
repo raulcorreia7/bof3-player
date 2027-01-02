@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! SEP sequence packages: the event streams, their validator and their encoder.
 //!
 //! Layout: `"pQES"` magic and a zero big-endian `u16` version, then per sequence a 13-byte header

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The SPU voice engine: 24 ADPCM voices, ADSR, 4-point Gaussian
 //! interpolation, reverb and the main mixer, rendered at 44.1 kHz.
 //!

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Boots the retail disc that `BOF3_DISC_DIR` names (a disc image, or a folder holding one): checks
 //! the first texture the game uploads against the EMI entry it came from, plays a new game with
 //! scripted buttons through the first battle, and checks that the first area displays the same

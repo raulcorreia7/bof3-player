@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! PlayStation ADPCM: the 16-byte SPU block and the CD-ROM XA predictor.
 //!
 //! Sources: psx-spx "SPU ADPCM Samples" (block layout, flag bits, "same

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The machine: the CPU, the bus, the stand-in kernel and the run loop.
 
 use std::path::Path;

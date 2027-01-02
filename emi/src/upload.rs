@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The type-3 load argument: where a VRAM upload lands.
 
 use psx_formats::gfx::vram::Descriptor;

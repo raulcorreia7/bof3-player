@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! # bof3player
 //!
 //! PlayStation audio for *Breath of Fire III*: VAB soundbanks, SEP sequences,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The game's music and sample engines behind a `psx_audio::Player`.
 //!
 //! `psx-audio` owns [`Player`], [`Engine`] and [`Loop`]; the driver engines implement `Engine`

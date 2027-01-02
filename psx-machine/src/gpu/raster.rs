@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Draw commands rasterized into VRAM on the CPU, written from psx-spx "GPU Render Polygon
 //! Commands", "GPU Render Line Commands", "GPU Render Rectangle Commands", "GPU Rendering
 //! Attributes" and "GPU (MISC)" (dithering, semi-transparency, modulation, draw to display).

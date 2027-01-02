@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Graphics: VRAM uploads, CLUT blocks, texture-page words, the standard TIM
 //! file, the conversion between a TIM and an upload, and the PNG output they share.
 

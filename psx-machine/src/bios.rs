@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The kernel the machine stands in for the BIOS: the `A0`, `B0` and `C0` function tables, the
 //! exception and interrupt dispatch, events, threads, the controller buffers and `Exec`. Each
 //! function behaves as psx-spx "BIOS Function Summary", "BIOS Interrupt/Exception Handling",

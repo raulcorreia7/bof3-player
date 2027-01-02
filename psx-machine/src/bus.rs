@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The memory map: 2 MB of RAM and its mirrors, the 1 KB scratchpad, the I/O ports, the (empty)
 //! BIOS region and the cache control register, reached through KUSEG, KSEG0 and KSEG1
 //! (psx-spx "Memory Map").

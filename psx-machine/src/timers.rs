@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The video beam and the three root counters (psx-spx "Timers", "GPU Timings"). The beam runs
 //! 263 NTSC lines of 3413 video cycles each; the vertical blank starts at line 240 and raises
 //! `IRQ0`, which is how the machine counts frames.

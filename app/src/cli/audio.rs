@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Audio files for the browsers: a decoded WAV, FLAC or Ogg file as a deck [`Source`].
 //! The deck itself lives in [`crate::deck`].
 

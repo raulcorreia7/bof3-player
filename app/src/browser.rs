@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Shared browser state, catalog tree, export controller, meter tick and key help used by both
 //! `bof3player-tui` and `bof3player-gui`.
 

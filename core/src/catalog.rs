@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The catalog: every item a source holds, with stable ids and ranked search.
 //!
 //! Ids are stable and human-typable. A consumer never parses them; it passes
