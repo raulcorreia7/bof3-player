@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "bof3player"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "emi",
  "psx-audio",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "bof3player-app"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "bof3player",
  "clap",
@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "emi"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "psx-formats",
  "serde",
@@ -4959,7 +4959,7 @@ dependencies = [
 
 [[package]]
 name = "psx-audio"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "flacenc",
  "psx-cd",
@@ -4969,7 +4969,7 @@ dependencies = [
 
 [[package]]
 name = "psx-cd"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "md-5 0.11.0",
  "psx-formats",
@@ -4981,7 +4981,7 @@ dependencies = [
 
 [[package]]
 name = "psx-formats"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "png 0.18.1",
  "serde",
@@ -4990,7 +4990,7 @@ dependencies = [
 
 [[package]]
 name = "psx-machine"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "emi",
  "psx-audio",
