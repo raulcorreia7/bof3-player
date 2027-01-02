@@ -7,10 +7,11 @@ use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::browser::{Browser, ExportController, HELP, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, shortcut, tick_meters};
+use crate::browser::{Browser, ExportController, HELP, PAGE, Row, SEEK_STEP, Shortcut, VOLUME_STEP, is_animating, poll_finished, shortcut, tick_meters};
 use crate::theme;
 use bof3player::Library;
 use bof3player::catalog::{Item, MediaType};
+use bof3player::flags::{Flag, Flags};
 use bof3player::player::Loop;
 use ratatui::Frame;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -41,24 +42,47 @@ const METER_FALL_PER_SECOND: f32 = METER_FALL / TICK.as_secs_f32();
 pub const ACCENT: Color = Color::Cyan;
 pub const DIM: Color = Color::DarkGray;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AppMode {
+    Browse,
+    Search,
+    Help,
+    FolderPicker,
+    Quit,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum PlayFlag {
+    Loop = 1 << 0,
+    PlayOn = 1 << 1,
+}
+
+impl Flag for PlayFlag {
+    type Bits = u8;
+
+    fn bit(self) -> u8 {
+        self as u8
+    }
+}
+
+type PlayFlags = Flags<PlayFlag>;
+
+const PLAY_DEFAULT: PlayFlags = PlayFlags::from_bits(PlayFlag::Loop as u8 | PlayFlag::PlayOn as u8);
+
 struct App {
     browser: Browser,
     global: Global,
-    /// Set by `E`; the run loop then shows the folder picker.
-    choose_folder: bool,
+    mode: AppMode,
     deck: Deck,
     state: ListState,
-    typing: bool,
     current: Option<usize>,
-    looping: bool,
-    continuous: bool,
+    play: PlayFlags,
     message: String,
-    help: bool,
     export: ExportController,
     meters: (f32, f32),
     spectrum: Spectrum,
     last_tick: Instant,
-    quit: bool,
 }
 
 /// The heading of a type with its glyph.
@@ -81,20 +105,16 @@ impl App {
         Self {
             browser,
             global: global.clone(),
-            choose_folder: false,
+            mode: AppMode::Browse,
             deck: Deck::new(global.mute),
             state,
-            typing: false,
             current: None,
-            looping: true,
-            continuous: true,
+            play: PLAY_DEFAULT,
             message: String::new(),
-            help: false,
             export: ExportController::default(),
             meters: (0.0, 0.0),
             spectrum: Spectrum::new(0),
             last_tick: Instant::now(),
-            quit: false,
         }
     }
 
@@ -127,13 +147,10 @@ impl App {
     }
 
     fn play_index(&mut self, index: usize) {
-        match self.browser.play(index, self.global.player_options(), self.looping, &self.deck) {
-            Ok(()) => {
-                self.current = Some(index);
-                self.message = format!("playing {}", self.item(index).id);
-            }
-            Err(error) => self.message = error.to_string(),
-        }
+        self.message = match self.browser.start(index, self.global.player_options(), self.play.has(PlayFlag::Loop), &self.deck, &mut self.current) {
+            Ok(id) => format!("playing {id}"),
+            Err(error) => error.to_string(),
+        };
     }
 
     fn activate(&mut self) {
@@ -152,10 +169,11 @@ impl App {
     }
 
     fn toggle_loop(&mut self) {
-        self.looping = !self.looping;
-        let mode = if self.looping { Loop::Forever } else { Loop::Off };
+        self.play.flip(PlayFlag::Loop);
+        let looping = self.play.has(PlayFlag::Loop);
+        let mode = if looping { Loop::Forever } else { Loop::Off };
         self.deck.set_loop(mode);
-        self.message = format!("loop {}", if self.looping { "on" } else { "off" });
+        self.message = format!("loop {}", if looping { "on" } else { "off" });
     }
 
     fn start_save(&mut self, format: ExportFormat, loops: Option<u32>, quality: OggQuality) {
@@ -177,7 +195,7 @@ impl App {
         };
         let directory = self.global.exports();
         match self.export.open(index, self.browser.item(index), &directory, self.global.loops) {
-            Ok(()) => self.help = false,
+            Ok(()) => self.mode = AppMode::Browse,
             Err(error) => self.message = error.to_string(),
         }
     }
@@ -195,19 +213,22 @@ impl App {
         let command = key.modifiers.contains(KeyModifiers::CONTROL);
         let action = if let KeyCode::Char(c) = key.code { shortcut(c, command) } else { None };
         if command && action == Some(Shortcut::Quit) {
-            self.quit = true;
+            self.mode = AppMode::Quit;
             return;
         }
-        if self.typing {
-            self.filter_key(key);
-        } else if self.help {
-            self.help = false;
-        } else if self.export.menu().is_some() {
-            self.export_key(key.code);
-        } else if let Some(action) = action {
-            self.apply_shortcut(action);
-        } else if !command {
-            self.browse_key(key.code);
+        match self.mode {
+            AppMode::Search => self.filter_key(key),
+            AppMode::Help => self.mode = AppMode::Browse,
+            AppMode::Browse => {
+                if self.export.menu().is_some() {
+                    self.export_key(key.code);
+                } else if let Some(action) = action {
+                    self.apply_shortcut(action);
+                } else if !command {
+                    self.browse_key(key.code);
+                }
+            }
+            AppMode::FolderPicker | AppMode::Quit => {}
         }
     }
 
@@ -215,10 +236,10 @@ impl App {
         match key.code {
             KeyCode::Esc => {
                 self.browser.query.clear();
-                self.typing = false;
+                self.mode = AppMode::Browse;
                 self.rebuild();
             }
-            KeyCode::Enter => self.typing = false,
+            KeyCode::Enter => self.mode = AppMode::Browse,
             KeyCode::Backspace => {
                 self.browser.query.pop();
                 self.rebuild();
@@ -247,11 +268,11 @@ impl App {
 
     fn apply_shortcut(&mut self, action: Shortcut) {
         match action {
-            Shortcut::Quit => self.quit = true,
-            Shortcut::Search => self.typing = true,
+            Shortcut::Quit => self.mode = AppMode::Quit,
+            Shortcut::Search => self.mode = AppMode::Search,
             Shortcut::Mute => self.deck.set_muted(!self.deck.muted()),
             Shortcut::Repeat => self.toggle_loop(),
-            Shortcut::ExportFolder => self.choose_folder = true,
+            Shortcut::ExportFolder => self.mode = AppMode::FolderPicker,
         }
     }
 
@@ -299,8 +320,8 @@ impl App {
             KeyCode::Char('+') | KeyCode::Char('=') => self.deck.set_volume(self.deck.volume() + VOLUME_STEP),
             KeyCode::Char('-') => self.deck.set_volume(self.deck.volume() - VOLUME_STEP),
             KeyCode::Char('c') => {
-                self.continuous = !self.continuous;
-                self.message = format!("play on: {}", if self.continuous { "on" } else { "off" });
+                self.play.flip(PlayFlag::PlayOn);
+                self.message = format!("play on: {}", if self.play.has(PlayFlag::PlayOn) { "on" } else { "off" });
             }
             KeyCode::Char('n') | KeyCode::Char('>') => self.step_item(true),
             KeyCode::Char('N') | KeyCode::Char('<') | KeyCode::Char('b') => self.step_item(false),
@@ -325,7 +346,7 @@ impl App {
                     self.current = None;
                 }
             }
-            KeyCode::Char('?') => self.help = true,
+            KeyCode::Char('?') => self.mode = AppMode::Help,
             _ => {}
         }
     }
@@ -348,13 +369,8 @@ impl App {
         if let Some(message) = self.export.step() {
             self.message = message;
         }
-        if self.deck.finished() {
-            self.deck.unload();
-            if self.continuous && self.current.is_some() {
-                self.step_item(true);
-            } else {
-                self.current = None;
-            }
+        if poll_finished(&self.deck, &mut self.current, self.play.has(PlayFlag::PlayOn)) {
+            self.step_item(true);
         }
     }
 }
@@ -501,12 +517,13 @@ fn draw(frame: &mut Frame<'_>, app: &mut App) {
     } else {
         frame.render_widget(Paragraph::new(header), rows[0]);
     }
-    let title = if app.browser.query.is_empty() && !app.typing {
+    let typing = app.mode == AppMode::Search;
+    let title = if app.browser.query.is_empty() && !typing {
         " Library ".to_string()
     } else {
-        format!(" Search: {}{} · {} hits ", app.browser.query, if app.typing { "▏" } else { "" }, app.browser.rows().len())
+        format!(" Search: {}{} · {} hits ", app.browser.query, if typing { "▏" } else { "" }, app.browser.rows().len())
     };
-    let block = Block::default().borders(Borders::ALL).padding(padding(area)).title(title).border_style(Style::new().fg(if app.typing { Color::Yellow } else { ACCENT }));
+    let block = Block::default().borders(Borders::ALL).padding(padding(area)).title(title).border_style(Style::new().fg(if typing { Color::Yellow } else { ACCENT }));
     let width = block.inner(columns[0]).width as usize;
     let spaced = roomy(area);
     let items: Vec<ListItem<'_>> = app
@@ -544,7 +561,7 @@ fn draw(frame: &mut Frame<'_>, app: &mut App) {
     frame.render_widget(Paragraph::new(status), rows[3]);
     frame.render_widget(Paragraph::new(help), rows[4]);
 
-    if app.help {
+    if app.mode == AppMode::Help {
         draw_help(frame, area, &app.global.exports());
     }
     if app.export.menu().is_some() {
@@ -682,7 +699,7 @@ fn draw_now_playing(frame: &mut Frame<'_>, app: &mut App, area: Rect) {
         };
         (item.id.clone(), label)
     });
-    draw_playbar(frame, &app.deck, now, app.looping, app.meters, &mut app.spectrum, area);
+    draw_playbar(frame, &app.deck, now, app.play.has(PlayFlag::Loop), app.meters, &mut app.spectrum, area);
 }
 
 /// The now-playing bar shared by the library browser and the extract browser: the title (bold)
@@ -940,7 +957,7 @@ fn open_or_pick(global: &mut Global, naming: &dyn Naming) -> crate::Result<Optio
 
 fn drain_events(app: &mut App, frame: Duration, drawn: Instant) -> std::io::Result<()> {
     let mut wait = frame.saturating_sub(drawn.elapsed());
-    while !app.quit && !app.choose_folder && event::poll(wait)? {
+    while !matches!(app.mode, AppMode::Quit | AppMode::FolderPicker) && event::poll(wait)? {
         wait = match event::read()? {
             Event::Key(key) => {
                 app.message.clear();
@@ -958,7 +975,7 @@ fn pick_export_folder(terminal: &mut ratatui::DefaultTerminal, app: &mut App) ->
     let start = absolute(&app.global.export_dir);
     match super::pick::pick_folder(terminal, "Choose the folder exports are written into.", &start)? {
         super::pick::Choice::Selected(dir) => app.global.export_dir = dir,
-        super::pick::Choice::Quit => app.quit = true,
+        super::pick::Choice::Quit => app.mode = AppMode::Quit,
         super::pick::Choice::Cancel => {}
     }
     Ok(())
@@ -975,12 +992,13 @@ pub fn run(global: &Global, naming: &dyn Naming) -> crate::Result<ExitCode> {
     let result = (|| -> crate::Result<()> {
         // Frames are paced from the last draw, so input waits at most until the next frame is due
         // and a key press draws at once. Idle, the loop wakes four times a second.
-        while !app.quit {
+        while app.mode != AppMode::Quit {
             let drawn = Instant::now();
             terminal.draw(|f| draw(f, &mut app))?;
             let frame = if app.animating() { FRAME } else { IDLE_FRAME };
             drain_events(&mut app, frame, drawn)?;
-            if std::mem::take(&mut app.choose_folder) {
+            if app.mode == AppMode::FolderPicker {
+                app.mode = AppMode::Browse;
                 pick_export_folder(&mut terminal, &mut app)?;
             }
             app.tick();

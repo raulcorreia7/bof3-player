@@ -2,12 +2,14 @@
 """Fails when a crate depends across the layers or a workspace .rs file lacks an SPDX LicenseRef-MITNC-1.0 header."""
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
 APPS = {"bof3player-app"}
 UI = {"gpui", "ratatui", "cpal"}
 SPDX = "SPDX-License-Identifier: LicenseRef-MITNC-1.0"
+BOF3_PREFIX = re.compile(r"\b(?:bof3|BOF3)_[A-Za-z0-9_]*")
 
 metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"]))
 members = {package["name"] for package in metadata["packages"]}
@@ -26,6 +28,11 @@ for package in metadata["packages"]:
                 failures.append(f"{name} depends on {dep}, which is above the psx layer")
         for dep in sorted(needs & UI):
             failures.append(f"{name} depends on the UI crate {dep}")
+        src_dir = pathlib.Path(package["manifest_path"]).parent / "src"
+        for rs in sorted(src_dir.rglob("*.rs")):
+            text = rs.read_text(encoding="utf-8", errors="replace")
+            for match in sorted(set(BOF3_PREFIX.findall(text))):
+                failures.append(f"{rs} uses game prefix {match} in generic crate {name}")
     crate_dir = pathlib.Path(package["manifest_path"]).parent
     for rs in sorted(crate_dir.rglob("*.rs")):
         if "target" in rs.parts:

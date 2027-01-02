@@ -12,6 +12,7 @@ mod error;
 pub mod exe;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
+pub mod flags;
 #[cfg(feature = "std")]
 pub mod gfx;
 pub mod sector;
