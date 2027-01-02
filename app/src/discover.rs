@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Finding the game data.
 //!
 //! Probes, in order: the explicit hint and `$BOF3_GAME_DIR` (each as itself

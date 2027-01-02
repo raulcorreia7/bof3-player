@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The SPU as the code sees it: its registers, 512 KiB of sound RAM filled by the transfer port and
 //! DMA channel 4, a log of key-on events, and voice/envelope progression through `psx-audio`
 //! (psx-spx "SPU Voice Registers", "SPU Control and Status Register", "SPU Memory Access").

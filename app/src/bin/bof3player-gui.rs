@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The desktop window: browse and play the game's audio.
 
 use std::process::ExitCode;

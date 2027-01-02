@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! ISO9660 directory records with the CD-XA system-use field.
 
 use std::path::Component;

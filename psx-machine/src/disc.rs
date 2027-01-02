@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The disc the CD-ROM drive reads: raw sectors by address, and the track list.
 
 use std::path::Path;

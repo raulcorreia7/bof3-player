@@ -10,6 +10,12 @@ All notable changes to `psx-audio` are documented here. The crate follows
 - Added `Spu::render_cd_frame` to mix a stereo CD input with voices before main gain and optional reverb.
 - Widened main gain multiplication to avoid overflow when several loud voices and CD audio coincide.
 
+## [0.1.7] - 2026-12-23
+
+### Changed
+
+- Synchronized release with the workspace; no changes to this crate.
+
 ## [0.1.6] - 2026-12-20
 
 ### Changed

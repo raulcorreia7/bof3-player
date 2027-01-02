@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Boots the disc in `$BOF3_DISC_DIR` (a folder holding the CUE sheet, or the image itself) and
 //! prints what the game told the GPU.
 //!

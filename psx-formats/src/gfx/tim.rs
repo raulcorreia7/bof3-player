@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The standard PS1 TIM file: a CLUT and an image, ready for the GPU.
 //!
 //! A TIM file is a header of two words and up to two blocks of frame buffer

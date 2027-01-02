@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! A spectrum analyzer for the output of a [`Deck`](crate::deck::Deck): the last samples go
 //! through a Hann window and an FFT and become near-log-spaced bands in decibels. The band count
 //! follows the display (one band per terminal column, a fixed count in the window); the frequency

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The PS-X EXE header and the boot settings of `SYSTEM.CNF`.
 
 pub use psx_formats::exe::{Executable, HEADER_SIZE, MAGIC};

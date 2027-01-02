@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! MD5 and SHA-256 manifests of an extracted tree.
 //!
 //! A manifest records the image files (`bin`, `cue`, `img` and `iso`, matched

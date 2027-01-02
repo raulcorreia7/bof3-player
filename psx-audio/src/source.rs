@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Where the bytes come from.
 //!
 //! A [`Source`] is a read-only volume of files addressed by slash separated

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Content-based grouping for playable items.
 
 use alloc::collections::{BTreeMap, BTreeSet};

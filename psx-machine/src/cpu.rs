@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The R3000A core: the MIPS I instruction set with its branch and load delay slots, coprocessor 0
 //! (status, cause, exception PC) and the exceptions the PlayStation uses. Behaviour follows psx-spx
 //! "CPU Specifications" and the MIPS I architecture; see `docs/PROVENANCE.md`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The terminal browser: a tree of types, families and items on the left, the
 //! selected item's details on the right, and a now-playing panel with position,
 //! loop window, level meters and a spectrum.

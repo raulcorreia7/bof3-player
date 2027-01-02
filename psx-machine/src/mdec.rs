@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The MDEC: the motion decoder that turns run-length coded DCT blocks into pixels for movies
 //! (psx-spx "MDEC I/O Ports", "MDEC Commands", "MDEC Decompression"). A command decodes as soon as
 //! its last parameter arrives, and its pixels wait in an output queue that has no size limit.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Conversion between a TIM file and a type-3 VRAM upload.
 //!
 //! A TIM image block holds frame buffer words at a frame buffer position, and a type-3 upload is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The game's sound driver, re-created over the SPU model: SEP sequences
 //! scheduled on the driver's 60 Hz clock, VAB tones keyed onto voices, and the
 //! start-up state the game gives libsnd (master volume, ROOM reverb).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Texture-page and CLUT words of the PlayStation GPU, and the packed texel rows of
 //! 4bpp and 8bpp textures.
 //!

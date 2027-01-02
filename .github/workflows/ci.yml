@@ -1,6 +1,6 @@
 name: CI
 
-# Format, lint, test, minimum Rust version and dependency checks (packaging runs in release.yml).
+# Format, lint, test and dependency checks (packaging runs in release.yml).
 
 on:
   pull_request:
@@ -205,4 +205,10 @@ jobs:
         run: cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
       - name: Test
         if: needs.changes.outputs.code == 'true'
-        run: cargo test --workspace --all-features --locked
+        run: |
+          if command -v cargo-nextest >/dev/null 2>&1; then
+            cargo nextest run --workspace --all-features --locked
+            cargo test --workspace --all-features --doc --locked
+          else
+            cargo test --workspace --all-features --locked
+          fi

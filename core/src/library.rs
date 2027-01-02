@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The entry point: a source, its catalog, and players for its items.
 
 use alloc::boxed::Box;

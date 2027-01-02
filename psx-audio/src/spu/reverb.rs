@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! SPU reverb unit (psx-spx, "SPU Reverb Registers" and "SPU Reverb Formula").
 //!
 //! The delay lines live in SPU RAM between `base` and the end of RAM. One

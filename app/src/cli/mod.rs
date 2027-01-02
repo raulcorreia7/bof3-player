@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! `player`: browse, search, play, render, export and verify the audio of a
 //! *Breath of Fire III* disc or extracted tree.
 

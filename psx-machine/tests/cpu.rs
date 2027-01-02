@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Instruction tests on synthetic programs: arithmetic, loads and stores with their delay slot,
 //! branches and exceptions.
 

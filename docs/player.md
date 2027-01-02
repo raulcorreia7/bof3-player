@@ -81,19 +81,19 @@ and its parents. With none found they show archive names. A copy of a track stay
 }
 ```
 
-| Field | Where | Meaning |
-| --- | --- | --- |
-| `version` | top | Required; `1`. |
-| `music` | top | Entries keyed by catalog id, `music:ARCHIVE#SEQUENCE`. |
-| `banks` | top | Entries keyed `bank:ARCHIVE`. |
-| `xa` | top | Entries keyed by catalog id, for example `xa:S_XA00#ch0@0`. |
-| `title` | entry | Display name. Omit it on a copy that shares its original's title. |
-| `source` | entry | `game`, `text`, `data`, `label` or `none` (default). How far to trust it. |
-| `evidence` | entry | A short pointer: file and offset, or table and symbol. |
-| `area` | entry | Where the item plays, for a `label`. |
-| `same_as` | entry | Id of the item whose content this one repeats. |
-| `sound` | music | The game's sound ids that select the track. |
-| `abilities` | bank | Ability indexes of a magic bank, in the order of the names in `title`. |
+| Field       | Where | Meaning                                                                   |
+| ----------- | ----- | ------------------------------------------------------------------------- |
+| `version`   | top   | Required; `1`.                                                            |
+| `music`     | top   | Entries keyed by catalog id, `music:ARCHIVE#SEQUENCE`.                    |
+| `banks`     | top   | Entries keyed `bank:ARCHIVE`.                                             |
+| `xa`        | top   | Entries keyed by catalog id, for example `xa:S_XA00#ch0@0`.               |
+| `title`     | entry | Display name. Omit it on a copy that shares its original's title.         |
+| `source`    | entry | `game`, `text`, `data`, `label` or `none` (default). How far to trust it. |
+| `evidence`  | entry | A short pointer: file and offset, or table and symbol.                    |
+| `area`      | entry | Where the item plays, for a `label`.                                      |
+| `same_as`   | entry | Id of the item whose content this one repeats.                            |
+| `sound`     | music | The game's sound ids that select the track.                               |
+| `abilities` | bank  | Ability indexes of a magic bank, in the order of the names in `title`.    |
 
 Every section and field except `version` may be absent. Unknown fields are ignored; an unknown
 `source`, another `version` or text that is not JSON is an error: `--names` stops, and a default
@@ -122,12 +122,12 @@ bin/bof3player verify --media-type sample --seconds 5
 
 ## Render formats
 
-| Format | Extension | Tags |
-| --- | --- | --- |
-| WAV | `.wav` | none |
-| Raw s16le | `.s16` | none; interleaved little-endian samples |
-| FLAC | `.flac` | Vorbis comments |
-| Ogg Vorbis | `.ogg` | Vorbis comments |
+| Format     | Extension | Tags                                    |
+| ---------- | --------- | --------------------------------------- |
+| WAV        | `.wav`    | none                                    |
+| Raw s16le  | `.s16`    | none; interleaved little-endian samples |
+| FLAC       | `.flac`   | Vorbis comments                         |
+| Ogg Vorbis | `.ogg`    | Vorbis comments                         |
 
 `--quality` sets Ogg quality from 0 (smallest) to 10 (best); the default is 6. `--loops N` counts
 plays of a looping track including the first; the default is 1. FLAC and Ogg music carry `TITLE`,
@@ -147,10 +147,10 @@ The player renders the game's sound banks and streams. It does not emulate a con
 use their own decoders, not the SPU model. [spu-model.md](spu-model.md) states the hardware
 contract.
 
-| Symptom | What to do |
-| --- | --- |
-| `no game data found` | Pass `-i PATH`, set `$BOF3_GAME_DIR`, or run `bof3player doctor`. |
-| No sound | Check the audio device `doctor` reports. On Linux the build needs `libasound2-dev` (ALSA). |
-| `ogg` build fails | Build with `--no-default-features`, or render FLAC. Ogg needs a C compiler. |
-| Names or titles are empty | Keep `bof3-names.json` next to the program or pass `--names FILE` ([Names file](#names-file)). |
-| Slow browser on a disc image | Extract the tree first and pass that folder with `-i`. |
+| Symptom                      | What to do                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `no game data found`         | Pass `-i PATH`, set `$BOF3_GAME_DIR`, or run `bof3player doctor`.                              |
+| No sound                     | Check the audio device `doctor` reports. On Linux the build needs `libasound2-dev` (ALSA).     |
+| `ogg` build fails            | Build with `--no-default-features`, or render FLAC. Ogg needs a C compiler.                    |
+| Names or titles are empty    | Keep `bof3-names.json` next to the program or pass `--names FILE` ([Names file](#names-file)). |
+| Slow browser on a disc image | Extract the tree first and pass that folder with `-i`.                                         |

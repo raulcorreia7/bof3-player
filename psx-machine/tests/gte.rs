@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! GTE commands and registers, driven directly with hand-worked values from psx-spx's formulas.
 
 use psx_machine::gte::{Gte, flag};

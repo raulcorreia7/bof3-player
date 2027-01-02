@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Fixed SPU tables.
 
 /// The 32 reverb registers of one preset, in psx-spx order (`dAPF1` .. `vRIN`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The small controls the window draws itself: panels, buttons, a text field, a slider, level
 //! meters and a spectrum.
 

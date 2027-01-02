@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The displayed picture, written from psx-spx "GPU Display Control Commands" (`GP1(05h)` to
 //! `GP1(08h)`), "GPU Video Memory (VRAM)" (15- and 24-bit display) and "GPU Timings" (dotclocks).
 

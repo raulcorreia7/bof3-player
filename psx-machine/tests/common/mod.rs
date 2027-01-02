@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! An encoder for the MIPS I instructions the synthetic test programs use.
 #![allow(dead_code)]
 

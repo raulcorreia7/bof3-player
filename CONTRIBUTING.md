@@ -26,9 +26,9 @@ make check
 `make check` runs the format check, clippy, the tests, `cargo deny check`, `tools/check-layers.py` and a
 `--no-default-features` build of the `no_std` crates.
 
-Install `cargo-deny` once with `cargo install cargo-deny --locked`. CI also checks the minimum
-supported Rust version (`rust-version` in `Cargo.toml`) and runs the checks without default
-features. A pull request that changes only docs runs the format checks only.
+Install `cargo-deny` once with `cargo install cargo-deny --locked`. CI runs the same checks plus a
+`--no-default-features` check on the `no_std` crates. A pull request that changes only docs runs
+the format and layer checks only.
 
 ## Test data
 

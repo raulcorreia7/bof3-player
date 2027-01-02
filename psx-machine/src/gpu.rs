@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The GPU as the code sees it: the `GP0` and `GP1` ports, `GPUSTAT`, a 1024×512 16-bit VRAM and a
 //! log of every command. Transfers and fills change VRAM, and draw commands are rasterized into
 //! it unless [`Gpu::set_rasterize`] turns that off; every command is logged either way. Command

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Timers and the beam, the CD-ROM controller and the SPU, driven through their ports.
 
 mod common;

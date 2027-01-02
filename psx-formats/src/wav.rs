@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! RIFF/WAVE: the shape of a 16-bit PCM file and the one writer for it.
 //!
 //! The writer takes interleaved 16-bit samples and returns the file bytes. The

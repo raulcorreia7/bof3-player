@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The window's colors, as semantic tokens that match the terminal player.
 //!
 //! The terminal player (`cli/tui.rs`) names ANSI colors, which each terminal draws its own way.

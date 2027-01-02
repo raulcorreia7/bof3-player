@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The CLUT palette codec, on a synthetic bank.
 //!
 //! The bank is built here from constants.

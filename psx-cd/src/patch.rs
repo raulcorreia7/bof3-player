@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Patched disc images: files of the data track replaced in place, with every
 //! sector they change sealed again.
 //!

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Plays the disc in `$BOF3_DISC_DIR` and writes every SPU register write the game makes, one per
 //! line as `frame offset value` (hex), then every sound RAM upload as `U frame address bytes`.
 //!

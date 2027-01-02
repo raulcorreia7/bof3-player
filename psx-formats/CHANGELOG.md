@@ -13,6 +13,12 @@ All notable changes to `psx-formats` are documented here. The crate follows
 - SEP: `sep::seq` reads and writes SEQ files; `Package::check` and `Package::validate`.
 - Errors: `SepRule`, `SeqFile`, `VabFile`, `VabSamplesPastBody`.
 
+## [0.1.7] - 2026-12-23
+
+### Changed
+
+- Synchronized release with the workspace; no changes to this crate.
+
 ## [0.1.6] - 2026-12-20
 
 ### Changed

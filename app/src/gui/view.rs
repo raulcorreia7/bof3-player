@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Drawing the window.
 
 use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div, prelude::*, px, transparent_black, uniform_list};

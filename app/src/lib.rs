@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The player's command line, terminal browser and window over the `bof3player` library.
 
 pub mod browser;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! A folder browser for choosing game data when none was found, so the player needs no switches.
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::Mutex;
 

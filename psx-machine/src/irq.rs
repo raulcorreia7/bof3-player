@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! Interrupt control: `I_STAT` and `I_MASK` at 0x1F801070 (psx-spx "Interrupts").
 
 /// One interrupt line of `I_STAT`.

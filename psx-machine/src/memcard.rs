@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! PlayStation 128 KiB memory card images and the BIOS backup-unit filesystem
 //! (psx-spx "Memory Card Data Format", "BIOS File Functions", "BIOS Memory Card Functions").
 

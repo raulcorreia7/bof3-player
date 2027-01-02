@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! GPU and DMA on synthetic command lists: what the log records and what lands in VRAM.
 
 mod common;

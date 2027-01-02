@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The game's sequencer clock: how SEP delta times map to frames of the 44.1 kHz driver.
 //!
 //! The format (events, running status, MIDI export) is `psx_formats::sep`; this module only

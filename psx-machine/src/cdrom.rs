@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 //! The CD-ROM controller at 0x1F801800: its four indexed ports, the command set the PsyQ library
 //! uses, the response and interrupt sequence, and sector reads into the data FIFO for the CPU or
 //! DMA channel 3 (psx-spx "CDROM Controller I/O Ports", "CDROM Controller Command Summary",
