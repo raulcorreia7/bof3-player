@@ -112,7 +112,7 @@ format-check: ## Check formatting with cargo fmt without writing files.
 
 lint: need-deny ## Run clippy with warnings denied, cargo deny and the repository checks.
 	cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
-	cargo deny check
+	cargo deny --locked check
 	python3 tools/check-layers.py
 
 check-fast: ## Fast gate: format check, workspace check, and layer check.
