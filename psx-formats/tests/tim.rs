@@ -22,7 +22,7 @@ fn a_tim_reads_back_what_it_writes() {
     let tim = File { mode: Mode::Four, clut: Some(Block { x: 160, y: 483, width: 16, height: 1, words: palette() }), image: Block { x: 704, y: 256, width: 32, height: 32, words: texture() } };
     let bytes = tim.write();
     assert_eq!(&bytes[..4], &[0x10, 0x00, 0x00, 0x00], "the ID word is 0x10");
-    assert_eq!(bytes[4], 0x10, "the flag word names the 4-bit mode and the CLUT");
+    assert_eq!(bytes[4], 0x08, "the flag word names the 4-bit mode and the CLUT");
 
     let read = File::read(&bytes).expect("the file reads back");
     assert_eq!(read.mode, Mode::Four);
@@ -62,4 +62,44 @@ fn truncated_or_mismatched_tim_blocks_are_rejected() {
     mismatch.extend_from_slice(&4u16.to_le_bytes());
     mismatch.extend_from_slice(&[0u8; 4]);
     assert!(File::read(&mismatch).is_err(), "dimension/word-count mismatch must fail");
+}
+
+#[test]
+fn tim_flags_follow_ps1_spec_cf_bit_3_and_pmd_mask_0x07() {
+    for (mode, expected_mode) in [(Mode::Four, 0u8), (Mode::Eight, 1u8), (Mode::Fifteen, 2u8)] {
+        let with_clut = File { mode, clut: Some(Block { x: 0, y: 0, width: 16, height: 1, words: palette() }), image: Block { x: 0, y: 0, width: 4, height: 1, words: vec![0; 4] } };
+        let bytes = with_clut.write();
+        assert_eq!(bytes[4], expected_mode | 0x08, "CF must be bit 3 (0x08) for {mode:?}");
+        assert!(File::read(&bytes).unwrap().clut.is_some());
+
+        let no_clut = File { mode, clut: None, image: Block { x: 0, y: 0, width: 4, height: 1, words: vec![0; 4] } };
+        let bytes = no_clut.write();
+        assert_eq!(bytes[4], expected_mode, "CF must be clear without CLUT for {mode:?}");
+        assert!(File::read(&bytes).unwrap().clut.is_none());
+    }
+
+    // Flag word 0x10 has CF (bit 3) clear, so it must decode as 4bpp with no CLUT block.
+    let mut bit4_set = Vec::new();
+    bit4_set.extend_from_slice(&0x10u32.to_le_bytes());
+    bit4_set.extend_from_slice(&0x10u32.to_le_bytes());
+    bit4_set.extend_from_slice(&16u32.to_le_bytes());
+    bit4_set.extend_from_slice(&0u16.to_le_bytes());
+    bit4_set.extend_from_slice(&0u16.to_le_bytes());
+    bit4_set.extend_from_slice(&2u16.to_le_bytes());
+    bit4_set.extend_from_slice(&1u16.to_le_bytes());
+    bit4_set.extend_from_slice(&1u16.to_le_bytes());
+    bit4_set.extend_from_slice(&2u16.to_le_bytes());
+    let parsed = File::read(&bit4_set).expect("bit 4 without bit 3 parses as no-CLUT 4bpp");
+    assert_eq!(parsed.mode, Mode::Four);
+    assert!(parsed.clut.is_none());
+    assert_eq!(parsed.image.words, vec![1, 2]);
+
+    for bad_mode in 4u32..=7 {
+        let mut bad = Vec::new();
+        bad.extend_from_slice(&0x10u32.to_le_bytes());
+        bad.extend_from_slice(&bad_mode.to_le_bytes());
+        bad.extend_from_slice(&16u32.to_le_bytes());
+        bad.extend_from_slice(&[0u8; 12]);
+        assert!(File::read(&bad).is_err(), "PMD mode {bad_mode} must fail");
+    }
 }

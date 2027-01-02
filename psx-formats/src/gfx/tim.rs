@@ -122,7 +122,7 @@ impl File {
     pub fn write(&self) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&ID.to_le_bytes());
-        let flags = self.mode.value() | u32::from(self.clut.is_some()) << 4;
+        let flags = self.mode.value() | (u32::from(self.clut.is_some()) << 3);
         out.extend_from_slice(&flags.to_le_bytes());
         if let Some(clut) = &self.clut {
             clut.write(&mut out);
@@ -139,9 +139,9 @@ impl File {
             return Err(Error::Tim(format!("not a TIM file (the ID word is {id:#010x})")));
         }
         let flags = u32::from_le_bytes(header[4..8].try_into().unwrap());
-        let mode = Mode::of_value(flags & 0x0f).ok_or_else(|| Error::Tim(format!("a pixel mode of {} is not one this codec reads", flags & 0x0f)))?;
+        let mode = Mode::of_value(flags & 0x07).ok_or_else(|| Error::Tim(format!("a pixel mode of {} is not one this codec reads", flags & 0x07)))?;
         let mut at = 8;
-        let clut = if flags & 0x10 != 0 {
+        let clut = if flags & 0x08 != 0 {
             let (block, next) = Block::read(bytes, at)?;
             at = next;
             Some(block)
